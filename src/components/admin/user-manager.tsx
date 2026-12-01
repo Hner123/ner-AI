@@ -15,6 +15,9 @@ export type { AdminUserRow };
 
 const nf = new Intl.NumberFormat("en-US");
 
+// Temporary switch: set to false to restore the full list.
+const HIDE_OTHER_USERS = true;
+
 export function UserManager({
   initialUsers,
   currentUserId,
@@ -26,6 +29,9 @@ export function UserManager({
   const [addOpen, setAddOpen] = useState(false);
   const [resetFor, setResetFor] = useState<AdminUserRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const visibleUsers = HIDE_OTHER_USERS ? users.filter((u) => u.id === currentUserId) : users;
+  const hiddenUserCount = users.length - visibleUsers.length;
 
   async function toggleAdmin(user: AdminUserRow) {
     setBusyId(user.id);
@@ -104,7 +110,7 @@ export function UserManager({
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => {
+            {visibleUsers.map((u) => {
               const isSelf = u.id === currentUserId;
               return (
                 <tr key={u.id} className="border-t">
@@ -192,6 +198,11 @@ export function UserManager({
           </tbody>
         </table>
       </div>
+      {hiddenUserCount > 0 && (
+        <p className="text-muted-foreground text-xs">
+          {hiddenUserCount} other account{hiddenUserCount === 1 ? "" : "s"} hidden
+        </p>
+      )}
 
       <AddUserDialog
         open={addOpen}
