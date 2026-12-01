@@ -32,7 +32,7 @@ export function DesignPicker() {
               onClick={() => setDesign(d.id)}
               aria-pressed={active}
               className={cn(
-                "group focus-visible:ring-ring relative rounded-md border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                "motion-look-card group focus-visible:ring-ring relative rounded-md border p-4 text-left focus-visible:ring-2 focus-visible:outline-none",
                 active ? "border-brand bg-accent/40" : "hover:bg-accent/40",
               )}
             >

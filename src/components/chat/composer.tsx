@@ -181,13 +181,13 @@ export function Composer({
       onSubmit={handleSubmit}
       onDrop={handleDrop}
       onDragOver={(e) => e.preventDefault()}
-      className="border-input bg-card focus-within:ring-ring/40 flex flex-col gap-2 rounded-md border p-2 shadow-sm focus-within:ring-2"
+      className="surface-composer motion-composer-glow border-input bg-card focus-within:ring-ring/40 flex flex-col gap-2 rounded-md border p-2 shadow-sm focus-within:ring-2"
     >
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-2 px-1 pt-1">
           {attachments.map((a, i) =>
             a.kind === "image" ? (
-              <div key={i} className="group relative">
+              <div key={i} className="motion-chip-in group relative">
                 {/* eslint-disable-next-line @next/next/no-img-element -- ephemeral client-side blob: preview, not an optimizable asset */}
                 <img
                   src={a.previewUrl}
@@ -206,7 +206,7 @@ export function Composer({
             ) : (
               <div
                 key={i}
-                className="group border-border bg-muted/50 relative flex items-center gap-2 rounded-lg border px-2.5 py-2"
+                className="motion-chip-in group border-border bg-muted/50 relative flex items-center gap-2 rounded-lg border px-2.5 py-2"
               >
                 <FileTextIcon className="text-muted-foreground size-4 shrink-0" />
                 <div className="min-w-0 font-ui">
@@ -298,7 +298,7 @@ export function Composer({
           className="placeholder:font-ui max-h-48 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 shadow-none focus-visible:ring-0"
         />
         {streaming ? (
-          <Button type="button" size="icon" variant="secondary" onClick={onStop} className="rounded-sm">
+          <Button type="button" size="icon" variant="secondary" onClick={onStop} className="motion-press rounded-sm">
             <SquareIcon className="size-3.5" />
           </Button>
         ) : (
@@ -306,7 +306,7 @@ export function Composer({
             type="submit"
             size="icon"
             disabled={disabled || sending}
-            className="bg-brand text-brand-foreground hover:bg-brand/85 rounded-sm"
+            className="surface-send motion-press bg-brand text-brand-foreground hover:bg-brand/85 rounded-sm"
           >
             <ArrowUpIcon className="size-4" />
           </Button>

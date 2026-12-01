@@ -22,7 +22,7 @@ export default async function SettingsPage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto p-4 sm:p-6">
-      <div className="mb-6 space-y-3">
+      <div className="motion-block-in mb-6 space-y-3">
         <Link
           href="/chat"
           className="text-muted-foreground hover:text-foreground font-ui inline-flex items-center gap-1.5 text-xs"
@@ -38,13 +38,13 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      <div className="space-y-8">
+      <div className="motion-block-in motion-step-1 space-y-8">
         {usage && <UsageSummary usage={usage} />}
         <DesignPicker />
       </div>
 
       {admin && (
-        <div className="mt-8 border-t pt-6">
+        <div className="motion-block-in motion-step-2 mt-8 border-t pt-6">
           <h2 className="font-ui text-sm font-medium tracking-wide uppercase">Administration</h2>
           <p className="text-muted-foreground mt-1 mb-3 text-sm">
             Add people, set passwords, and see token usage across the shared gateway key.

@@ -17,6 +17,7 @@ export function MessageBubble({
   onRegenerate,
   onEdit,
   busy,
+  animateIn,
 }: {
   message: ChatUIMessage;
   /** Only passed for the latest assistant reply — regenerating an older one
@@ -26,7 +27,9 @@ export function MessageBubble({
    *  the caller warns before calling this on anything but the last turn. */
   onEdit?: (text: string) => void;
   busy?: boolean;
+  animateIn?: boolean;
 }) {
+  const [entering] = useState(animateIn === true);
   const isUser = message.role === "user";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -37,7 +40,7 @@ export function MessageBubble({
   const hasAttachments = images.length > 0 || docs.length > 0;
 
   return (
-    <div className={cn("group/msg flex flex-col", isUser ? "items-end" : "items-start")}>
+    <div className={cn("group/msg flex flex-col", isUser ? "items-end" : "items-start", entering && "motion-message-in")}>
       <div
         className={cn(
           "max-w-[85%] space-y-2 rounded-md px-4 py-2.5 text-sm leading-relaxed",

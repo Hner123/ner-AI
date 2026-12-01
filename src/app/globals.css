@@ -72,7 +72,7 @@
    Selector weights matter here: `.dark` and `[data-design="x"]` have equal
    specificity, so every direction needs its own `.dark[data-design="x"]`
    block (weight 0,2,0) or a light palette would win in dark mode. The bare
-   `:root` / `.dark` blocks are Familiar, the default — they double as the
+   `:root` / `.dark` blocks are Familiar — they provide the no-JS default and
    fallback when the attribute is missing (JS disabled), so they must stay
    FIRST: at equal specificity a later `:root` would beat an earlier
    `[data-design="x"]` and override the selected direction.
@@ -118,6 +118,7 @@
   --sidebar-border: #ececec;
   --sidebar-ring: #10a37f;
   --brand: #0d0d0d;
+  --brand-gradient: var(--brand);
   --brand-foreground: #ffffff;
   --chat-user: #f4f4f4;
   --chat-user-foreground: #0d0d0d;
@@ -467,6 +468,84 @@
 
 
 
+/* ---------- Aurora — modern default ---------- */
+[data-design="aurora"] {
+  --f-ui: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --f-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --f-data: "JetBrains Mono", ui-monospace, monospace;
+  --radius: 1rem;
+
+  --background: #fafafc;
+  --foreground: #14141f;
+  --card: #ffffff;
+  --card-foreground: #14141f;
+  --popover: #ffffff;
+  --popover-foreground: #14141f;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f0f6;
+  --secondary-foreground: #14141f;
+  --muted: #f0f0f6;
+  --muted-foreground: #62627a;
+  --accent: #ebeafb;
+  --accent-foreground: #14141f;
+  --destructive: #b4232a;
+  --border: #e6e6ef;
+  --input: #dcdce8;
+  --ring: #6366f1;
+  --sidebar: #f3f3f9;
+  --sidebar-foreground: #14141f;
+  --sidebar-primary: #4f46e5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6e5fa;
+  --sidebar-accent-foreground: #14141f;
+  --sidebar-border: #e6e6ef;
+  --sidebar-ring: #6366f1;
+  --brand: #4f46e5;
+  --brand-foreground: #ffffff;
+  --brand-gradient: linear-gradient(135deg, #6366f1, #a855f7);
+  --chat-user: #ecebff;
+  --chat-user-foreground: #14141f;
+  --chat-ai: #ffffff;
+  --chat-ai-foreground: #14141f;
+}
+
+.dark[data-design="aurora"] {
+  --background: #0b0b12;
+  --foreground: #ececf4;
+  --card: #14141f;
+  --card-foreground: #ececf4;
+  --popover: #14141f;
+  --popover-foreground: #ececf4;
+  --primary: #818cf8;
+  --primary-foreground: #0b0b12;
+  --secondary: #1b1b29;
+  --secondary-foreground: #ececf4;
+  --muted: #1b1b29;
+  --muted-foreground: #9a9ab2;
+  --accent: #232336;
+  --accent-foreground: #ececf4;
+  --destructive: #f97066;
+  --border: #23233a;
+  --input: #2c2c44;
+  --ring: #818cf8;
+  --sidebar: #0f0f18;
+  --sidebar-foreground: #ececf4;
+  --sidebar-primary: #818cf8;
+  --sidebar-primary-foreground: #0b0b12;
+  --sidebar-accent: #1e1e33;
+  --sidebar-accent-foreground: #ececf4;
+  --sidebar-border: #23233a;
+  --sidebar-ring: #818cf8;
+  --brand: #818cf8;
+  --brand-foreground: #0b0b12;
+  --brand-gradient: linear-gradient(135deg, #6366f1, #a855f7);
+  --chat-user: #2a2a55;
+  --chat-user-foreground: #ececf4;
+  --chat-ai: #14141f;
+  --chat-ai-foreground: #ececf4;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -507,4 +586,221 @@
   --tw-prose-invert-quotes: inherit;
   --tw-prose-invert-bullets: inherit;
   --tw-prose-invert-counters: inherit;
+}
+
+/* ---------- Aurora surfaces ---------- */
+[data-design="aurora"] .surface-sidebar {
+  background-color: color-mix(in srgb, var(--sidebar) 88%, transparent);
+}
+
+[data-design="aurora"] .surface-header {
+  background-color: color-mix(in srgb, var(--background) 88%, transparent);
+}
+
+[data-design="aurora"] :is(.surface-sidebar, .surface-header) {
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-design="aurora"] .surface-sidebar {
+    background-color: var(--sidebar);
+  }
+
+  [data-design="aurora"] .surface-header {
+    background-color: var(--background);
+  }
+}
+
+[data-design="aurora"] .surface-composer {
+  border-radius: 1.75rem;
+  /* Keep Tailwind's shadow composition so focus rings remain intact. */
+  --tw-shadow: 0 12px 36px -12px color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+[data-design="aurora"] .surface-send {
+  background: var(--brand-gradient);
+  color: #fff;
+  border-radius: 999px;
+  transition: filter 150ms ease-out;
+}
+
+[data-design="aurora"] .surface-send:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+[data-design="aurora"] .surface-send:disabled {
+  opacity: 0.5;
+}
+
+[data-design="aurora"] .surface-conversation-active::before {
+  content: "";
+  position: absolute;
+  inset-block: 20%;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--brand-gradient);
+  pointer-events: none;
+}
+
+/* ---------- Motion — shared, CSS-only ----------
+   Animate transform/opacity only; base states are final and visible.
+   Focus glow uses an outer shadow. Reduced-motion guard stays at the bottom. */
+@keyframes motion-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.motion-message-in {
+  animation: motion-message-in 240ms ease-out backwards;
+}
+
+@keyframes motion-chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.motion-chip-in {
+  animation: motion-chip-in 180ms ease-out backwards;
+}
+
+@keyframes motion-jump-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.92);
+  }
+}
+
+.motion-jump-in {
+  animation: motion-jump-in 180ms ease-out backwards;
+}
+
+@keyframes motion-dot-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.motion-dot {
+  animation: motion-dot-pulse 1.3s ease-in-out infinite;
+}
+
+.motion-dot:nth-child(2) {
+  animation-delay: -0.2s;
+}
+
+.motion-dot:nth-child(3) {
+  animation-delay: -0.4s;
+}
+
+.motion-composer-glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.motion-composer-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* An outer shadow leaves the card interior free of any colour overlay. */
+  box-shadow: 0 0 14px 3px var(--ring);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+
+.motion-composer-glow:focus-within::before {
+  opacity: 0.3;
+}
+
+.motion-press:active:not(:disabled) {
+  scale: 0.94;
+}
+
+/* Static classes animate once on mount, not on ordinary React rerenders. */
+.motion-block-in,
+.motion-stagger > * {
+  animation: motion-message-in 300ms ease-out backwards;
+}
+
+.motion-step-1,
+.motion-stagger > :nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.motion-step-2,
+.motion-stagger > :nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.motion-stagger > :nth-child(n + 3) {
+  animation-delay: 180ms;
+}
+
+.motion-row-color {
+  transition: background-color 150ms ease-out;
+}
+
+.motion-look-card {
+  transition: transform 150ms ease-out, border-color 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+@media (hover: hover) {
+  .motion-look-card:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* Present only during a look change; never a permanent universal transition. */
+html.motion-design-change,
+html.motion-design-change *,
+html.motion-design-change *::before,
+html.motion-design-change *::after {
+  transition: background-color 200ms ease-out, color 200ms ease-out,
+    border-color 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-design="aurora"] .surface-send,
+  html.motion-design-change,
+  html.motion-design-change *,
+  html.motion-design-change *::before,
+  html.motion-design-change *::after,
+  .motion-block-in,
+  .motion-stagger > *,
+  .motion-step-1,
+  .motion-step-2,
+  .motion-row-color,
+  .motion-look-card,
+  .motion-message-in,
+  .motion-chip-in,
+  .motion-jump-in,
+  .motion-dot,
+  .motion-composer-glow,
+  .motion-composer-glow::before,
+  .motion-press {
+    animation: none;
+    transition: none;
+  }
+
+  .motion-look-card:hover {
+    transform: none;
+  }
+
+  .motion-press:active:not(:disabled) {
+    scale: none;
+  }
 }

@@ -140,8 +140,8 @@ export function SidebarContent({
               <div
                 key={c.id}
                 className={cn(
-                  "group hover:bg-sidebar-accent relative flex items-center rounded-md",
-                  active && "bg-sidebar-accent",
+                  "motion-row-color group hover:bg-sidebar-accent relative flex items-center rounded-md",
+                  active && "surface-conversation-active bg-sidebar-accent",
                 )}
               >
                 {editingId === c.id ? (
@@ -256,7 +256,7 @@ export function Sidebar(props: {
   user: SidebarUser;
 }) {
   return (
-    <aside className="bg-sidebar text-sidebar-foreground border-sidebar-border hidden w-64 shrink-0 flex-col border-r md:flex">
+    <aside className="surface-sidebar bg-sidebar text-sidebar-foreground border-sidebar-border hidden w-64 shrink-0 flex-col border-r md:flex">
       <SidebarContent {...props} />
     </aside>
   );

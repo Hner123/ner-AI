@@ -15,7 +15,7 @@ export default async function AdminPage() {
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 overflow-y-auto p-4 sm:p-6">
-      <div className="mb-6 space-y-3">
+      <div className="motion-block-in mb-6 space-y-3">
         <Link
           href="/settings"
           className="text-muted-foreground hover:text-foreground font-ui inline-flex items-center gap-1.5 text-xs"

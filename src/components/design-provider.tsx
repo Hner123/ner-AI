@@ -16,6 +16,7 @@ export const designScript = `(function(){try{var d=localStorage.getItem(${JSON.s
 )};}catch(e){document.documentElement.dataset.design=${JSON.stringify(DEFAULT_DESIGN)};}})();`;
 
 const listeners = new Set<() => void>();
+let designTransitionTimer: ReturnType<typeof setTimeout> | undefined;
 
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
@@ -43,7 +44,22 @@ export function useDesign() {
   const design = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const setDesign = useCallback((id: DesignId) => {
-    document.documentElement.dataset.design = id;
+    const root = document.documentElement;
+    if (getSnapshot() !== id) {
+      clearTimeout(designTransitionTimer);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        root.classList.add("motion-design-change");
+        // Establish the transition before changing the palette in the same task.
+        void getComputedStyle(root).backgroundColor;
+        designTransitionTimer = setTimeout(() => {
+          root.classList.remove("motion-design-change");
+          designTransitionTimer = undefined;
+        }, 250);
+      } else {
+        root.classList.remove("motion-design-change");
+      }
+    }
+    root.dataset.design = id;
     try {
       localStorage.setItem(DESIGN_STORAGE_KEY, id);
     } catch {

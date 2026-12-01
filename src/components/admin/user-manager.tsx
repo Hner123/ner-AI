@@ -70,7 +70,7 @@ export function UserManager({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="motion-block-in motion-step-1 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-ui text-sm font-medium tracking-wide uppercase">Users</h2>

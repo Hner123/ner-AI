@@ -5,6 +5,15 @@
  */
 export const DESIGNS = [
   {
+    id: "aurora",
+    name: "Aurora",
+    tagline: "Modern default",
+    description: "Indigo accents, soft surfaces, and rounded corners with clear, comfortable type.",
+    fonts: "Manrope · Inter",
+    preview: '"Manrope", ui-sans-serif, system-ui, sans-serif',
+    swatches: ["#fafafc", "#ffffff", "#4f46e5", "#ecebff"],
+  },
+  {
     id: "familiar",
     name: "Familiar",
     tagline: "ChatGPT-style",
@@ -53,7 +62,7 @@ export const DESIGNS = [
 
 export type DesignId = (typeof DESIGNS)[number]["id"];
 
-export const DEFAULT_DESIGN: DesignId = "familiar";
+export const DEFAULT_DESIGN: DesignId = "aurora";
 export const DESIGN_STORAGE_KEY = "nerkyot-design";
 
 export function isDesignId(value: unknown): value is DesignId {

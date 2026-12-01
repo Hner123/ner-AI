@@ -29,6 +29,7 @@ export function ChatWindow({
   initialWebSearch?: boolean;
 }) {
   const router = useRouter();
+  const [initialIds] = useState(() => new Set(initialMessages.map((m) => m.id)));
   const [currentModel, setCurrentModel] = useState(model);
   const [webSearch, setWebSearch] = useState(initialWebSearch);
   // Off by default: turning it on withholds the spreadsheet/document tools,
@@ -199,7 +200,7 @@ export function ChatWindow({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center justify-between gap-3 border-b p-3">
+      <header className="surface-header flex items-center justify-between gap-3 border-b p-3">
         <h1 className="min-w-0 truncate font-ui text-[13px] font-medium">{title}</h1>
         <ModelPicker
           models={allowedModels}
@@ -241,6 +242,13 @@ export function ChatWindow({
             <MessageBubble
               key={m.id}
               message={m}
+              // Skip opening history and older paged-in turns. Assistants take
+              // over from the pending bubble, which already made the entrance.
+              animateIn={
+                m.role === "user" &&
+                !initialIds.has(m.id) &&
+                firstVisible + visibleIndex >= messages.length - 2
+              }
               // Regeneration replaces the newest reply; offering it on an older
               // one would strand every turn recorded after it.
               onRegenerate={
@@ -264,7 +272,7 @@ export function ChatWindow({
             // assistant message (while status is still "submitted"), and that
             // message's own bubble renders the indicator instead — hence the
             // lastMessage check, or both would show at once.
-            <div className="flex justify-start">
+            <div className="motion-message-in flex justify-start">
               <div className="bg-chat-ai max-w-[85%] rounded-md border px-4 py-2.5">
                 <TypingIndicator />
               </div>
@@ -294,7 +302,7 @@ export function ChatWindow({
           <button
             type="button"
             onClick={jumpToLatest}
-            className="bg-card text-muted-foreground hover:text-foreground absolute -top-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 shadow-sm"
+            className="motion-jump-in bg-card text-muted-foreground hover:text-foreground absolute z-10 -top-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 shadow-sm"
           >
             <ArrowDownIcon className="size-3.5" />
             <span className="font-ui text-xs font-medium">

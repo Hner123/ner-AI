@@ -28,7 +28,7 @@ export function MobileNav({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="bg-sidebar flex items-center gap-2 border-b px-2 py-2 md:hidden">
+    <div className="surface-sidebar bg-sidebar flex items-center gap-2 border-b px-2 py-2 md:hidden">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger
           render={
@@ -40,7 +40,7 @@ export function MobileNav({
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="bg-sidebar text-sidebar-foreground w-[86%] max-w-xs gap-0 p-0"
+          className="surface-sidebar bg-sidebar text-sidebar-foreground w-[86%] max-w-xs gap-0 p-0"
         >
           <SheetTitle className="sr-only">Chats</SheetTitle>
           <SidebarContent
