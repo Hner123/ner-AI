@@ -153,7 +153,7 @@ export function FeishuBotCard({ bot, hasPendingSetup }: { bot: Bot | null; hasPe
     <section className="space-y-4" aria-labelledby="feishu-bot-heading">
       <div>
         <h2 id="feishu-bot-heading" className="font-ui text-sm font-medium tracking-wide uppercase">Feishu bot</h2>
-        <p className="text-muted-foreground mt-1 text-sm">Create your own Feishu bot and chat with Nera from Feishu.</p>
+        <p className="text-muted-foreground mt-1 text-sm">Create your own Feishu bot and chat with Chatbot from Feishu.</p>
       </div>
       <div className="space-y-3 rounded-md border p-4" aria-live="polite">
         {bot ? (

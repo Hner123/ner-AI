@@ -96,7 +96,7 @@ export function splitReply(text: string): string[] {
     parts.push(rest.slice(0, end));
     rest = rest.slice(end);
   }
-  if (rest) parts.push("(truncated; open Nera to read the full answer)");
+  if (rest) parts.push("(truncated; open Chatbot to read the full answer)");
   return parts;
 }
 
