@@ -63,7 +63,7 @@ export function EmptyState({
         <Composer
           onSend={handleSend}
           disabled={creating}
-          placeholder="Message NerKyot…"
+          placeholder="Message Nera…"
           webSearch={webSearch}
           onWebSearchChange={setWebSearch}
           imageMode={imageMode}

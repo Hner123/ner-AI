@@ -315,7 +315,7 @@ export function ChatWindow({
           onStop={stop}
           disabled={streaming}
           streaming={streaming}
-          placeholder="Message NerKyot…"
+          placeholder="Message Nera…"
           webSearch={webSearch}
           onWebSearchChange={setWebSearch}
           imageMode={imageMode}
