@@ -130,9 +130,50 @@ isn't applied.
 
 ---
 
+## Feishu account linking (optional)
+
+Create a custom app in the [Feishu developer console](https://open.feishu.cn).
+Under the app's **Security Settings**, add this redirect URL, replacing the
+domain with yours:
+
+```text
+https://<your-domain>/api/feishu/link/callback
+```
+
+It must match exactly. Make the app available to your organization's members
+and publish it.
+
+Put `FEISHU_APP_ID` and `FEISHU_APP_SECRET` in `.env.docker`, never in git or
+chat. Set `FEISHU_TENANT_KEY` too if linking should be restricted to your
+organization's tenant. `AUTH_URL` is required and must be your public origin
+(for example, `https://chat.heineraboka.site`); it determines the callback URL.
+
+Rebuild and apply the migration:
+
+```bash
+docker compose up -d --build
+docker compose exec ner-ai npx prisma migrate deploy
+```
+
+Signed-in users can open **Settings** and choose **Link Feishu account**.
+They'll be sent to Feishu to scan its QR code with the Feishu app, or sign in,
+then approve. Settings also lets them unlink. This links an identity to an
+existing account; it doesn't add sign-in with Feishu.
+
+To turn it off, empty `FEISHU_APP_ID` and `FEISHU_APP_SECRET` in `.env.docker`
+and recreate the container with `docker compose up -d --force-recreate`.
+The Settings section disappears; existing links stay in the table.
+
+**Rollback.** Redeploying the previous image is safe with the extra table left
+in place. To remove it fully, first take a database backup, then run
+`DROP TABLE "FeishuAccount";` and delete only the row for
+`20261202090000_add_feishu_account` from `_prisma_migrations`. This erases all
+Feishu links; do it only after rolling back the code that uses the table.
+
 ## Before you share the link
 
 - [ ] `AUTH_SECRET` is new, not the development value.
+- [ ] `FEISHU_APP_SECRET`, if configured, is only in `.env.docker`, never in git or chat.
 - [ ] `POSTGRES_PASSWORD` is long and random, and matches inside `DATABASE_URL`.
 - [ ] No account is still using a password that was typed into a chat window or
       a shared doc — including the first admin. Change it from Settings.

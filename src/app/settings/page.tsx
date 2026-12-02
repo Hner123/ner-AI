@@ -4,14 +4,21 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { DesignPicker } from "@/components/design-picker";
+import { FeishuLinkCard } from "@/components/feishu-link-card";
 import { UsageSummary } from "@/components/usage-summary";
 import { Button } from "@/components/ui/button";
 import { getAdmin } from "@/lib/admin";
+import { prisma } from "@/lib/db";
+import { getFeishuConfig, type FeishuOutcome } from "@/lib/feishu";
 import { getUserUsage } from "@/lib/usage";
 
 /** Open to every signed-in user, though only appearance is shown to everyone —
  *  token usage is admin-only. */
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -19,6 +26,26 @@ export default async function SettingsPage() {
   // Fetched only for admins, rather than fetched-then-hidden: a member has no
   // use for it and shouldn't pay for the query either.
   const usage = admin ? await getUserUsage(session.user.id) : null;
+  const feishuEnabled = getFeishuConfig() !== null;
+  const linked = feishuEnabled ? await prisma.feishuAccount.findUnique({
+    where: { userId: session.user.id },
+    select: { name: true, avatarUrl: true, linkedAt: true },
+  }) : null;
+  let outcome: FeishuOutcome | null = null;
+  if (feishuEnabled) {
+    const value = (await searchParams).feishu;
+    switch (value) {
+      case "linked":
+      case "denied":
+      case "invalid_state":
+      case "wrong_org":
+      case "in_use":
+      case "already_linked":
+      case "failed":
+      case "not_configured":
+        outcome = value;
+    }
+  }
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto p-4 sm:p-6">
@@ -41,6 +68,12 @@ export default async function SettingsPage() {
       <div className="motion-block-in motion-step-1 space-y-8">
         {usage && <UsageSummary usage={usage} />}
         <DesignPicker />
+        {feishuEnabled && (
+          <FeishuLinkCard
+            linked={linked ? { ...linked, linkedAt: linked.linkedAt.toISOString() } : null}
+            outcome={outcome}
+          />
+        )}
       </div>
 
       {admin && (
