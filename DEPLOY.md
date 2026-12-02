@@ -170,10 +170,74 @@ in place. To remove it fully, first take a database backup, then run
 `20261202090000_add_feishu_account` from `_prisma_migrations`. This erases all
 Feishu links; do it only after rolling back the code that uses the table.
 
+## Feishu bots (optional)
+
+Each person can create a Feishu bot that answers through their NerKyot account.
+Messages and answers appear as normal conversations, and tokens count toward
+that person's usage. This is separate from linking a Feishu identity above.
+
+Generate the encryption key on the server:
+
+```bash
+openssl rand -base64 32
+```
+
+Put the result in `FEISHU_BOT_ENC_KEY` in `.env.docker`, never in git or chat.
+Back it up securely alongside your database backup. Changing or losing this
+key orphans every stored bot: their encrypted secrets can no longer be read.
+
+Rebuild and apply the migration:
+
+```bash
+docker compose up -d --build
+docker compose exec ner-ai npx prisma migrate deploy
+```
+
+The worker retries if the tables aren't there yet. Run exactly one
+`feishu-worker` replica. It holds one long connection per bot; the web app
+only runs on requests. Feishu sends each event to one connection per app, and
+the worker's ordering and in-memory rate limits assume a single process.
+
+In **Settings**, choose **Create my Feishu bot**, scan the QR code, and name
+the bot. Then message it in Feishu. Send `/new` to start a fresh conversation.
+Removing a bot in Settings stops its connection within about 30 seconds; it
+does **not** delete the bot inside Feishu.
+
+Only the owner can use their bot, in private chats, with text messages.
+Each bot accepts up to 30 messages per rolling hour and queues up to five
+waiting messages. All bots share the same gateway key and budget as web chat.
+The in-memory limits reset when the worker restarts. Text-message deduplication
+uses saved message IDs (including `/new`); deleting those conversations also
+deletes that protection. Notices for unsupported, busy or rate-limited messages
+are deduplicated in memory for up to 24 hours, subject to a 10,000-ID cap per bot.
+After a crash or failed send, a saved turn isn't automatically replayed to
+Feishu; send a new message to try again. Answers over five 4,000-character
+parts are truncated in Feishu; the full answer stays in NerKyot.
+
+Check the worker:
+
+```bash
+docker compose logs -f feishu-worker
+```
+
+Logs contain app IDs and fixed reason codes, never message text or secrets.
+With no key configured the worker logs that it is disabled and stays idle.
+To turn the feature off, empty `FEISHU_BOT_ENC_KEY` in `.env.docker` and run
+`docker compose up -d --force-recreate`. To pause answering only, leaving
+Settings available, run `docker compose stop feishu-worker`; resume with
+`docker compose start feishu-worker`.
+
+**Rollback.** Stop `feishu-worker` before redeploying the previous image.
+The extra tables can safely stay in place. For full removal, roll back the
+code, take a database backup, then drop `"FeishuBotSetup"` and `"FeishuBot"`
+and delete only the `20261202120000_add_feishu_bot` row from
+`_prisma_migrations`. This erases all stored bot credentials and pending setups.
+
 ## Before you share the link
 
 - [ ] `AUTH_SECRET` is new, not the development value.
 - [ ] `FEISHU_APP_SECRET`, if configured, is only in `.env.docker`, never in git or chat.
+- [ ] `FEISHU_BOT_ENC_KEY`, if configured, is only in `.env.docker`, never in git or chat, and is backed up securely.
 - [ ] `POSTGRES_PASSWORD` is long and random, and matches inside `DATABASE_URL`.
 - [ ] No account is still using a password that was typed into a chat window or
       a shared doc — including the first admin. Change it from Settings.
@@ -230,11 +294,11 @@ docker compose exec postgres dropdb -U ner_ai restore_test
 To restore for real, over the live database:
 
 ```bash
-docker compose stop ner-ai                                   # stop writes first
+docker compose stop ner-ai feishu-worker                     # stop writes first
 docker compose exec postgres dropdb -U ner_ai ner_ai
 docker compose exec postgres createdb -U ner_ai ner_ai
 gunzip -c backups/nerkyot-YYYYMMDD-HHMMSS.sql.gz | docker compose exec -T postgres psql -U ner_ai -d ner_ai
-docker compose start ner-ai
+docker compose start ner-ai feishu-worker
 ```
 
 **Updating.**

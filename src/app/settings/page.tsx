@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { DesignPicker } from "@/components/design-picker";
 import { FeishuLinkCard } from "@/components/feishu-link-card";
+import { FeishuBotCard } from "@/components/feishu-bot-card";
 import { UsageSummary } from "@/components/usage-summary";
 import { Button } from "@/components/ui/button";
 import { getAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { getFeishuConfig, type FeishuOutcome } from "@/lib/feishu";
+import { isFeishuBotEnabled } from "@/lib/feishu-bot-crypto";
 import { getUserUsage } from "@/lib/usage";
 
 /** Open to every signed-in user, though only appearance is shown to everyone —
@@ -32,6 +34,14 @@ export default async function SettingsPage({
     select: { name: true, avatarUrl: true, linkedAt: true },
   }) : null;
   let outcome: FeishuOutcome | null = null;
+  const botEnabled = isFeishuBotEnabled();
+  const [bot, pendingSetup] = botEnabled ? await Promise.all([
+    prisma.feishuBot.findUnique({
+      where: { userId: session.user.id },
+      select: { appId: true, createdAt: true, lastConnectedAt: true, lastError: true },
+    }),
+    prisma.feishuBotSetup.findUnique({ where: { userId: session.user.id }, select: { id: true } }),
+  ]) : [null, null];
   if (feishuEnabled) {
     const value = (await searchParams).feishu;
     switch (value) {
@@ -72,6 +82,17 @@ export default async function SettingsPage({
           <FeishuLinkCard
             linked={linked ? { ...linked, linkedAt: linked.linkedAt.toISOString() } : null}
             outcome={outcome}
+          />
+        )}
+        {botEnabled && (
+          <FeishuBotCard
+            key={bot?.appId ?? "no-bot"}
+            bot={bot ? {
+              appId: bot.appId, createdAt: bot.createdAt.toISOString(),
+              lastConnectedAt: bot.lastConnectedAt?.toISOString() ?? null,
+              lastError: bot.lastError !== null,
+            } : null}
+            hasPendingSetup={pendingSetup !== null}
           />
         )}
       </div>

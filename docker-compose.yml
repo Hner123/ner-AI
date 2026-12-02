@@ -23,6 +23,23 @@ services:
     networks:
       - ner-ai-net
 
+  # The web app runs on requests; Feishu delivers messages over a connection
+  # we must hold open, so answering needs a separate always-on process.
+  # Run exactly one replica: Feishu delivers each event to only one connection
+  # per app, and this worker's rate limits, usage and ordering assume one process.
+  feishu-worker:
+    build: .
+    command: ["npm", "run", "feishu-worker"]
+    container_name: ner-ai-feishu-worker
+    restart: unless-stopped
+    env_file:
+      - .env.docker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ner-ai-net
+
   postgres:
     image: postgres:16-alpine
     container_name: ner-ai-postgres
