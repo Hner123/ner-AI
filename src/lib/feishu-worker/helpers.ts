@@ -15,11 +15,22 @@ export function parseText(content: unknown): string {
 }
 
 // Authorize before deduplication, queue admission, replies, or database access.
-export function ownerMessage(data: unknown, ownerOpenId: string): OwnerMessage | null {
+export function ownerMessage(
+  data: unknown,
+  ownerOpenId: string,
+  onRejected?: (reason: "ignored_not_owner" | "ignored_not_private") => void,
+): OwnerMessage | null {
   const event = record(data);
   const message = record(event?.message);
   const sender = record(record(event?.sender)?.sender_id);
-  if (message?.chat_type !== "p2p" || sender?.open_id !== ownerOpenId) return null;
+  if (message?.chat_type !== "p2p") {
+    onRejected?.("ignored_not_private");
+    return null;
+  }
+  if (sender?.open_id !== ownerOpenId) {
+    onRejected?.("ignored_not_owner");
+    return null;
+  }
   if (typeof message.message_id !== "string" || !message.message_id) return null;
   const text = message.message_type === "text" ? parseText(message.content) : null;
   return text === "" ? null : { id: message.message_id, text };
@@ -85,7 +96,7 @@ export function splitReply(text: string): string[] {
     parts.push(rest.slice(0, end));
     rest = rest.slice(end);
   }
-  if (rest) parts.push("(truncated; open NerKyot to read the full answer)");
+  if (rest) parts.push("(truncated; open Nera to read the full answer)");
   return parts;
 }
 
