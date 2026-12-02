@@ -172,7 +172,7 @@ Feishu links; do it only after rolling back the code that uses the table.
 
 ## Feishu bots (optional)
 
-Each person can create a Feishu bot that answers through their Nera account.
+Each person can create a Feishu bot that answers through their Chatbot account.
 Messages and answers appear as normal conversations, and tokens count toward
 that person's usage. This is separate from linking a Feishu identity above.
 
@@ -223,7 +223,7 @@ deletes that protection. Notices for unsupported, busy or rate-limited messages
 are deduplicated in memory for up to 24 hours, subject to a 10,000-ID cap per bot.
 After a crash or failed send, a saved turn isn't automatically replayed to
 Feishu; send a new message to try again. Answers over five 4,000-character
-parts are truncated in Feishu; the full answer stays in Nera.
+parts are truncated in Feishu; the full answer stays in Chatbot.
 
 Check the worker:
 

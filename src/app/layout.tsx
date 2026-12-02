@@ -35,9 +35,9 @@ import { designScript } from "@/components/design-provider";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "Nera",
+  title: "Chatbot",
   description: "Chat with your GDS AI Gateway",
-  applicationName: "Nera",
+  applicationName: "Chatbot",
   icons: {
     icon: [
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "Nera",
+    title: "Chatbot",
     // Not "black-translucent": that runs content under the status bar with
     // light text, which vanishes against the light design directions.
     statusBarStyle: "default",

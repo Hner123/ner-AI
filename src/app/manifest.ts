@@ -8,8 +8,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Nera",
-    short_name: "Nera",
+    name: "Chatbot",
+    short_name: "Chatbot",
     description: "Chat with your GDS AI Gateway",
     // "/" rather than "/chat": it already redirects by session, so a launch
     // lands on the login screen or the chat list as appropriate.
