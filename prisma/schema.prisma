@@ -30,6 +30,7 @@ model User {
   feishuAccount FeishuAccount?
   feishuBot     FeishuBot?
   feishuBotSetup FeishuBotSetup?
+  botMemories   BotMemory[]
 }
 
 /// A Feishu bot created for one account by scanning a QR code. The bot's app
@@ -41,10 +42,24 @@ model FeishuBot {
   appId           String    @unique
   appSecretEnc    String
   ownerOpenId     String
+  /// Owner-written behaviour text; maximum 4000 characters, enforced by the API.
+  instructions    String?
   conversationId  String?   // current Feishu conversation; managed by the worker (later task)
   lastConnectedAt DateTime?
   lastError       String?
   createdAt       DateTime  @default(now())
+}
+
+/// One short fact a user's bot remembers across conversations. Tied to the
+/// account (not the bot row) so it survives removing and recreating the bot.
+model BotMemory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 /// A QR scan in progress. Holds the encrypted device code so it never

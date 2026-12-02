@@ -2,17 +2,20 @@
 
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { MAX_INSTRUCTIONS_CHARS, MAX_MEMORIES, MAX_MEMORY_CHARS } from "@/lib/feishu-worker/memory";
 
 type Bot = {
   appId: string;
   createdAt: string;
   lastConnectedAt: string | null;
   lastError: boolean;
+  instructions: string | null;
 };
 type Mode = "idle" | "starting" | "pending" | "cancelling" | "removing" | "refreshing";
 const setupSchema = z.object({
@@ -164,6 +167,7 @@ export function FeishuBotCard({ bot, hasPendingSetup }: { bot: Bot | null; hasPe
               {bot.lastConnectedAt ? `Last connected ${formatDistanceToNow(parseISO(bot.lastConnectedAt), { addSuffix: true })}` : "Waiting for the bot service to connect"}
             </p>
             {bot.lastError && <p className="text-destructive text-sm">The bot service reported a problem</p>}
+            <BotPreferences instructions={bot.instructions} />
             <Button variant="outline" className="text-destructive hover:text-destructive" disabled={mode !== "idle"} onClick={remove}>
               {mode === "removing" ? "Removing..." : "Remove bot"}
             </Button>
@@ -192,5 +196,147 @@ export function FeishuBotCard({ bot, hasPendingSetup }: { bot: Bot | null; hasPe
         )}
       </div>
     </section>
+  );
+}
+
+const memoriesSchema = z.object({
+  memories: z.array(z.object({
+    id: z.string(), content: z.string().max(MAX_MEMORY_CHARS), createdAt: z.iso.datetime(),
+  })).max(MAX_MEMORIES),
+});
+type Memory = z.infer<typeof memoriesSchema>["memories"][number];
+
+async function fetchMemories(signal: AbortSignal) {
+  const response = await fetch("/api/feishu/bot/memory", { signal, cache: "no-store" });
+  if (!response.ok) throw new Error();
+  return memoriesSchema.parse(await response.json()).memories;
+}
+
+function BotPreferences({ instructions }: { instructions: string | null }) {
+  const [draft, setDraft] = useState(instructions ?? "");
+  const [saved, setSaved] = useState(instructions ?? "");
+  const [saving, setSaving] = useState(false);
+  const [memories, setMemories] = useState<Memory[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [memoryError, setMemoryError] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const lifetime = useRef<AbortController | null>(null);
+
+  const loadMemories = useCallback((signal: AbortSignal) => {
+    return fetchMemories(signal).then((memories) => {
+      if (signal.aborted) return;
+      setMemories(memories);
+      setMemoryError(false);
+    }).catch(() => {
+      if (!signal.aborted) setMemoryError(true);
+    }).finally(() => {
+      if (!signal.aborted) setLoading(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    void loadMemories(controller.signal);
+    return () => { controller.abort(); };
+  }, [loadMemories]);
+
+  async function saveInstructions() {
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted || saving) return;
+    const instructions = draft.trim();
+    setSaving(true);
+    try {
+      const response = await fetch("/api/feishu/bot", {
+        method: "PATCH", signal, cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instructions }),
+      });
+      if (!response.ok) throw new Error();
+      if (signal.aborted) return;
+      setSaved(instructions);
+      setDraft(instructions);
+      toast.success("Instructions saved.");
+    } catch {
+      if (!signal.aborted) toast.error("Couldn't save instructions. Please try again.");
+    } finally {
+      if (!signal.aborted) setSaving(false);
+    }
+  }
+
+  function refreshMemories() {
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted || loading || removing) return;
+    setLoading(true);
+    void loadMemories(signal);
+  }
+
+  async function removeMemory(id?: string) {
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted || removing || loading) return;
+    if (!id && !window.confirm("Clear all your bot's saved memories?")) return;
+    setRemoving(true);
+    try {
+      const response = await fetch(`/api/feishu/bot/memory${id ? `/${encodeURIComponent(id)}` : ""}`, {
+        method: "DELETE", signal, cache: "no-store",
+      });
+      if (!response.ok) throw new Error();
+      if (signal.aborted) return;
+      toast.success(id ? "Memory removed." : "Memories cleared.");
+      setLoading(true);
+      await loadMemories(signal);
+    } catch {
+      if (!signal.aborted) toast.error("Couldn't remove memories. Please try again.");
+    } finally {
+      if (!signal.aborted) setRemoving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5 border-y py-4">
+      <div className="space-y-2">
+        <label htmlFor="feishu-bot-instructions" className="font-ui text-sm font-medium">Instructions</label>
+        <Textarea
+          id="feishu-bot-instructions" value={draft} maxLength={MAX_INSTRUCTIONS_CHARS}
+          disabled={saving} onChange={(event) => setDraft(event.target.value)}
+          aria-describedby="feishu-instructions-help feishu-instructions-count"
+          placeholder="Example: You are my sales assistant. Answer in Tagalog and keep replies short."
+        />
+        <p id="feishu-instructions-help" className="text-muted-foreground text-xs">Applies to your next message. Only you can see this.</p>
+        <div className="flex items-center justify-between gap-2">
+          <span id="feishu-instructions-count" className="text-muted-foreground font-data text-xs">{draft.length} of {MAX_INSTRUCTIONS_CHARS} characters</span>
+          <Button size="sm" disabled={saving || draft.trim() === saved || draft.length > MAX_INSTRUCTIONS_CHARS} onClick={() => void saveInstructions()}>
+            {saving ? "Saving..." : "Save"}
+          </Button>
+        </div>
+      </div>
+      <section className="space-y-2" aria-labelledby="feishu-memory-heading" aria-busy={loading || removing}>
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="feishu-memory-heading" className="font-ui text-sm font-medium">Memory</h3>
+          {!loading && !memoryError && <span className="text-muted-foreground font-data text-xs">{memories.length} of {MAX_MEMORIES}</span>}
+        </div>
+        <p className="text-muted-foreground text-xs">Your bot saves short facts to remember across conversations.</p>
+        {loading ? <p className="text-muted-foreground text-sm">Loading memories...</p> : memoryError ? (
+          <p role="alert" className="text-destructive text-sm">Couldn&apos;t load memories. Try refreshing.</p>
+        ) : memories.length ? (
+          <ul className="divide-y">
+            {memories.map((memory) => (
+              <li key={memory.id} className="flex items-start justify-between gap-3 py-2">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm break-words">{memory.content}</p>
+                  <p className="text-muted-foreground font-data text-xs">
+                    <time dateTime={memory.createdAt}>{format(parseISO(memory.createdAt.slice(0, 10)), "MMM d, yyyy")}</time> (UTC)
+                  </p>
+                </div>
+                <Button size="sm" variant="ghost" aria-label="Remove memory" disabled={removing} onClick={() => void removeMemory(memory.id)}>Remove</Button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-muted-foreground text-sm">Nothing saved yet. Tell your bot to remember something.</p>}
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" disabled={loading || removing} onClick={refreshMemories}>Refresh</Button>
+          <Button size="sm" variant="outline" disabled={loading || removing || memoryError || !memories.length} onClick={() => void removeMemory()}>Clear all</Button>
+        </div>
+      </section>
+    </div>
   );
 }
