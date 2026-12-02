@@ -22,6 +22,7 @@ export function log(reason: string, appId?: string) {
 type State = {
   secret: string; failures: number; retryAt: number;
   recent: RecentMessages; limit: RollingLimit; busyNotice: Cooldown; limitNotice: Cooldown;
+  ignored_not_owner: Cooldown; ignored_not_private: Cooldown;
 };
 type Running = {
   bot: Bot; ws: lark.WSClient; queue: SerialQueue; abort: AbortController;
@@ -38,7 +39,7 @@ export class FeishuWorker {
   constructor(private readonly key: Buffer) {}
 
   start() {
-    this.timer = setInterval(() => { void this.sync(); }, 30_000);
+    this.timer = setInterval(() => { void this.sync(); }, 5_000);
     void this.sync();
   }
 
@@ -99,7 +100,8 @@ export class FeishuWorker {
     if (!state) {
       state = { secret: bot.appSecretEnc, failures: 0, retryAt: 0,
         recent: new RecentMessages(), limit: new RollingLimit(),
-        busyNotice: new Cooldown(60_000), limitNotice: new Cooldown(600_000) };
+        busyNotice: new Cooldown(60_000), limitNotice: new Cooldown(600_000),
+        ignored_not_owner: new Cooldown(600_000), ignored_not_private: new Cooldown(600_000) };
       this.states.set(bot.id, state);
     }
     if (state.secret !== bot.appSecretEnc) {
@@ -135,6 +137,7 @@ export class FeishuWorker {
       const abort = new AbortController();
       const queue = new SerialQueue(() => log("handler_failed", bot.appId));
       const reply = async (id: string, text: string) => {
+        if (!text.trim()) return;
         for (const part of splitReply(text)) {
           if (abort.signal.aborted || !await currentBot(bot)) return;
           try {
@@ -143,13 +146,16 @@ export class FeishuWorker {
             if (result.code !== 0) { log("reply_failed", bot.appId); return; }
           } catch { log("reply_failed", bot.appId); return; }
         }
+        log("answered", bot.appId);
       };
       const dispatcher = new lark.EventDispatcher(sdkLogging).register({
         "im.message.receive_v1": (data) => {
           // No await here: Feishu needs its ACK before the model can answer.
           try {
             if (abort.signal.aborted) return;
-            const message = ownerMessage(data, bot.ownerOpenId);
+            const message = ownerMessage(data, bot.ownerOpenId, (reason) => {
+              if (state[reason].take()) log(reason, bot.appId);
+            });
             if (!message || !state.recent.claim(message.id)) return;
             const accepted = queue.enqueue(() => answerOwner(bot, message, state.limit, state.limitNotice,
               abort.signal, (text) => reply(message.id, text), (reason) => log(reason, bot.appId)));

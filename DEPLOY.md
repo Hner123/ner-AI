@@ -172,7 +172,7 @@ Feishu links; do it only after rolling back the code that uses the table.
 
 ## Feishu bots (optional)
 
-Each person can create a Feishu bot that answers through their NerKyot account.
+Each person can create a Feishu bot that answers through their Nera account.
 Messages and answers appear as normal conversations, and tokens count toward
 that person's usage. This is separate from linking a Feishu identity above.
 
@@ -200,7 +200,7 @@ the worker's ordering and in-memory rate limits assume a single process.
 
 In **Settings**, choose **Create my Feishu bot**, scan the QR code, and name
 the bot. Then message it in Feishu. Send `/new` to start a fresh conversation.
-Removing a bot in Settings stops its connection within about 30 seconds; it
+Removing a bot in Settings stops its connection within about 5 seconds; it
 does **not** delete the bot inside Feishu.
 
 Only the owner can use their bot, in private chats, with text messages.
@@ -212,7 +212,7 @@ deletes that protection. Notices for unsupported, busy or rate-limited messages
 are deduplicated in memory for up to 24 hours, subject to a 10,000-ID cap per bot.
 After a crash or failed send, a saved turn isn't automatically replayed to
 Feishu; send a new message to try again. Answers over five 4,000-character
-parts are truncated in Feishu; the full answer stays in NerKyot.
+parts are truncated in Feishu; the full answer stays in Nera.
 
 Check the worker:
 

@@ -1,4 +1,4 @@
-import { generateText, type ModelMessage } from "ai";
+import { streamText, type ModelMessage } from "ai";
 
 import { prisma } from "../db";
 import { DEFAULT_MODEL, gateway, isAllowedModel } from "../gateway";
@@ -9,7 +9,7 @@ export type Bot = {
 };
 export type Log = (reason: string) => void;
 export const APOLOGY = "Sorry, I couldn't answer that. Please try again.";
-const SYSTEM = "You are NerKyot answering inside a Feishu chat. Reply concisely in plain text, without Markdown tables or images. Do not use tools or web search.";
+const SYSTEM = "You are Nera answering inside a Feishu chat. Reply concisely in plain text, without Markdown tables or images. Do not use tools or web search.";
 
 export function botWhere(bot: Bot) {
   return { id: bot.id, userId: bot.userId, appId: bot.appId,
@@ -92,12 +92,20 @@ export async function answerOwner(
   if (signal.aborted || !await currentBot(bot)) return;
   let result;
   try {
-    result = await generateText({
+    let streamError: { error: unknown } | undefined;
+    // The gateway only speaks SSE, even for non-streaming requests.
+    const stream = streamText({
       model: gateway(model), system: SYSTEM, messages,
       abortSignal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
       // Retries consume the shared budget too; the user can send a new message.
       maxRetries: 0,
+      onError: (event) => { streamError = event; },
     });
+    // Awaiting these consumes the whole stream; onError can otherwise leave
+    // partial text looking successful instead of rejecting the result.
+    const [text, totalUsage] = await Promise.all([stream.text, stream.totalUsage]);
+    if (streamError) throw streamError.error;
+    result = { text, totalUsage };
   } catch {
     log("model_failed");
     if (!signal.aborted) await reply(APOLOGY);
@@ -115,6 +123,11 @@ export async function answerOwner(
       } });
     } catch { log("usage_failed"); }
   }
+  if (!result.text.trim()) {
+    log("model_empty");
+    if (!signal.aborted) await reply(APOLOGY);
+    return;
+  }
   await prisma.$transaction([
     prisma.message.create({ data: {
       id: `${id}_reply`, conversationId: turn.id, role: "assistant", content: result.text,
@@ -122,5 +135,5 @@ export async function answerOwner(
     } }),
     prisma.conversation.update({ where: { id: turn.id }, data: { updatedAt: new Date() } }),
   ]);
-  if (!signal.aborted) await reply(result.text.trim() ? result.text : APOLOGY);
+  if (!signal.aborted) await reply(result.text);
 }
