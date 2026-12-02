@@ -34,8 +34,10 @@ const beginSchema = z.object({
       return false;
     }
   }),
-  interval: z.number().finite(),
-  expire_in: z.number().finite(),
+  interval: z.number().finite().optional(),
+  // Live response confirmed on 2026-12-02 uses expires_in; retain the older alias.
+  expires_in: z.number().finite().optional(),
+  expire_in: z.number().finite().optional(),
 });
 const pollErrorSchema = z.object({
   error: z.enum(["authorization_pending", "slow_down", "access_denied", "expired_token"]),
@@ -83,8 +85,9 @@ export async function beginFeishuBotSetup() {
   return {
     deviceCode: parsed.data.device_code,
     qrUrl: parsed.data.verification_uri_complete,
-    intervalSec: Math.max(3, Math.min(30, Math.ceil(parsed.data.interval))),
-    expiresInSec: Math.max(60, Math.min(900, Math.floor(parsed.data.expire_in))),
+    intervalSec: Math.max(3, Math.min(30, Math.ceil(parsed.data.interval ?? 5))),
+    // Deliberately cap the window at 15 minutes so the QR does not sit on screen for an hour.
+    expiresInSec: Math.max(60, Math.min(900, Math.floor(parsed.data.expires_in ?? parsed.data.expire_in ?? 600))),
   };
 }
 
