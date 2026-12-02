@@ -28,6 +28,37 @@ model User {
   /// open_id is scoped to the Feishu app; changing apps invalidates these links.
   /// No Feishu tokens are stored.
   feishuAccount FeishuAccount?
+  feishuBot     FeishuBot?
+  feishuBotSetup FeishuBotSetup?
+}
+
+/// A Feishu bot created for one account by scanning a QR code. The bot's app
+/// secret is stored encrypted (AES-256-GCM, key from FEISHU_BOT_ENC_KEY).
+model FeishuBot {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appId           String    @unique
+  appSecretEnc    String
+  ownerOpenId     String
+  conversationId  String?   // current Feishu conversation; managed by the worker (later task)
+  lastConnectedAt DateTime?
+  lastError       String?
+  createdAt       DateTime  @default(now())
+}
+
+/// A QR scan in progress. Holds the encrypted device code so it never
+/// reaches the browser. At most one per account; short-lived.
+model FeishuBotSetup {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceCodeEnc String
+  qrUrl         String
+  intervalSec   Int
+  nextPollAt    DateTime
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
 }
 
 model FeishuAccount {
