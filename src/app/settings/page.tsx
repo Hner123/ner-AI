@@ -38,7 +38,7 @@ export default async function SettingsPage({
   const [bot, pendingSetup] = botEnabled ? await Promise.all([
     prisma.feishuBot.findUnique({
       where: { userId: session.user.id },
-      select: { appId: true, createdAt: true, lastConnectedAt: true, lastError: true },
+      select: { appId: true, createdAt: true, lastConnectedAt: true, lastError: true, instructions: true },
     }),
     prisma.feishuBotSetup.findUnique({ where: { userId: session.user.id }, select: { id: true } }),
   ]) : [null, null];
@@ -91,6 +91,7 @@ export default async function SettingsPage({
               appId: bot.appId, createdAt: bot.createdAt.toISOString(),
               lastConnectedAt: bot.lastConnectedAt?.toISOString() ?? null,
               lastError: bot.lastError !== null,
+              instructions: bot.instructions,
             } : null}
             hasPendingSetup={pendingSetup !== null}
           />

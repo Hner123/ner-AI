@@ -203,6 +203,17 @@ the bot. Then message it in Feishu. Send `/new` to start a fresh conversation.
 Removing a bot in Settings stops its connection within about 5 seconds; it
 does **not** delete the bot inside Feishu.
 
+Owners can set personal **Instructions** (up to 4000 characters) and view or
+delete **Memory** in the Feishu bot card in Settings. Changes apply to the next
+message. The bot can remember short facts (up to 300 characters each, 50 per
+account). In Feishu, use `/memory` to list them, `/forget <n>` to delete one,
+`/forget all` to clear them, and `/help` for commands. `/new` clears the
+conversation, not memory; memories also survive removing and recreating a bot.
+Instructions belong to the bot and are removed with it. Memories live in the
+database and are included in database backups. This release requires
+`prisma migrate deploy` to apply `20261202150000_add_bot_instructions_memory`
+before running the updated web app and worker.
+
 Only the owner can use their bot, in private chats, with text messages.
 Each bot accepts up to 30 messages per rolling hour and queues up to five
 waiting messages. All bots share the same gateway key and budget as web chat.
@@ -228,10 +239,14 @@ Settings available, run `docker compose stop feishu-worker`; resume with
 `docker compose start feishu-worker`.
 
 **Rollback.** Stop `feishu-worker` before redeploying the previous image.
-The extra tables can safely stay in place. For full removal, roll back the
-code, take a database backup, then drop `"FeishuBotSetup"` and `"FeishuBot"`
-and delete only the `20261202120000_add_feishu_bot` row from
-`_prisma_migrations`. This erases all stored bot credentials and pending setups.
+The extra tables and nullable `"FeishuBot"."instructions"` column can safely
+stay in place. To remove only instructions and memory after rolling back the
+code, take a database backup, drop `"BotMemory"` and the `"instructions"` column
+from `"FeishuBot"`, and remove only `20261202150000_add_bot_instructions_memory`
+from `_prisma_migrations`. This erases instructions and saved memories.
+For full bot removal, also drop `"FeishuBotSetup"` and `"FeishuBot"` and delete
+the `20261202120000_add_feishu_bot` migration row. This additionally erases all
+stored bot credentials and pending setups.
 
 ## Before you share the link
 
