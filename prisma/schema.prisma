@@ -24,6 +24,22 @@ model User {
   conversations Conversation[]
   usageEvents   UsageEvent[]
   files         GeneratedFile[]
+  /// One Feishu identity per account and one account per identity (both unique).
+  /// open_id is scoped to the Feishu app; changing apps invalidates these links.
+  /// No Feishu tokens are stored.
+  feishuAccount FeishuAccount?
+}
+
+model FeishuAccount {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  openId    String   @unique
+  unionId   String?
+  tenantKey String
+  name      String?
+  avatarUrl String?
+  linkedAt  DateTime @default(now())
 }
 
 /// One row per completed model call, so per-user token totals survive the user
