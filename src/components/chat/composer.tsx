@@ -26,7 +26,7 @@ import type { DocPart } from "@/lib/chat-message";
 import { fileToFileUIPart } from "@/lib/messages";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB
-const MAX_DOC_BYTES = 15 * 1024 * 1024; // 15MB — matches /api/extract
+const MAX_DOC_BYTES = 100 * 1024 * 1024; // 100MB — matches /api/extract
 
 const DOC_EXTENSIONS =
   ".pdf,.docx,.xlsx,.txt,.csv,.md,.markdown,.json,.yaml,.yml,.tsv,.log,.html,.htm,.xml,.ts,.tsx,.js,.jsx,.py,.sql,.sh,.css";
@@ -110,7 +110,7 @@ export function Composer({
         ]);
       } else {
         if (file.size > MAX_DOC_BYTES) {
-          toast.error(`${file.name} is over 15MB.`);
+          toast.error(`${file.name} is over 100MB.`);
           continue;
         }
         void addDoc(file);
