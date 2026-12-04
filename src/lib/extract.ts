@@ -1,5 +1,5 @@
 /**
- * Turn an uploaded document into plain text.
+ * Turn an uploaded document or ZIP of supported documents into plain text.
  *
  * The gateway's provider adapters only understand text and images — a raw PDF
  * or spreadsheet forwarded as a file part would reach the model as garbage.
@@ -9,6 +9,9 @@
 
 /** Cap extracted text so one spreadsheet can't blow the model's context. */
 export const MAX_EXTRACTED_CHARS = 100_000;
+
+const TEXT_EXTENSION = /\.(txt|csv|md|markdown|json|ya?ml|tsv|log|html?|xml|ts|tsx|js|jsx|py|sql|sh|css)$/;
+const DOCUMENT_EXTENSION = /\.(pdf|docx|xlsx)$/;
 
 export type ExtractedDoc = {
   filename: string;
@@ -61,13 +64,14 @@ async function extractXlsx(buffer: Buffer): Promise<string> {
 }
 
 /** Extract text from a supported document. Throws with a readable message. */
-export async function extractDocument(
+async function extractSingleDocument(
   filename: string,
   contentType: string,
   buffer: Buffer,
-): Promise<ExtractedDoc> {
+): Promise<{ text: string; mediaType: string }> {
   const name = filename.toLowerCase();
-  const ct = (contentType || "").toLowerCase();
+  // Recognized extensions win over misleading browser MIME hints.
+  const ct = DOCUMENT_EXTENSION.test(name) ? "" : (contentType || "").toLowerCase();
 
   let text: string;
   let mediaType: string;
@@ -83,14 +87,39 @@ export async function extractDocument(
     text = await extractXlsx(buffer);
   } else if (/\.(doc|xls|ppt)$/.test(name)) {
     throw new Error("Legacy Office format — please save as .docx or .xlsx and try again");
-  } else if (/\.(txt|csv|md|markdown|json|ya?ml|tsv|log|html?|xml|ts|tsx|js|jsx|py|sql|sh|css)$/.test(name)) {
+  } else if (TEXT_EXTENSION.test(name)) {
     mediaType = "text/plain";
     text = buffer.toString("utf8");
   } else {
     throw new Error(`Unsupported file type: ${filename}`);
   }
 
-  text = text.replace(/\n{4,}/g, "\n\n\n").trim();
+  return { text, mediaType };
+}
+
+/** Extract text from one upload, combining ZIP entries before the usual cap. */
+export async function extractDocument(
+  filename: string,
+  contentType: string,
+  buffer: Buffer,
+): Promise<ExtractedDoc> {
+  const name = filename.toLowerCase();
+  let result: { text: string; mediaType: string };
+  if (DOCUMENT_EXTENSION.test(name)) {
+    result = await extractSingleDocument(filename, "", buffer);
+  } else if (name.endsWith(".zip") || (contentType || "").toLowerCase().includes("zip")) {
+    const { extractZip } = await import("./zip-extract");
+    result = {
+      mediaType: "application/zip",
+      text: await extractZip(buffer, filename, MAX_EXTRACTED_CHARS, (path) =>
+        DOCUMENT_EXTENSION.test(path.toLowerCase()) || TEXT_EXTENSION.test(path.toLowerCase()),
+      async (path, data) => (await extractSingleDocument(path, "", data)).text),
+    };
+  } else {
+    result = await extractSingleDocument(filename, contentType, buffer);
+  }
+  const { mediaType } = result;
+  const text = result.text.replace(/\n{4,}/g, "\n\n\n").trim();
   if (!text) throw new Error(`No readable text found in ${filename}`);
 
   const truncated = text.length > MAX_EXTRACTED_CHARS;

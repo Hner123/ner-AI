@@ -29,7 +29,7 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB
 const MAX_DOC_BYTES = 100 * 1024 * 1024; // 100MB — matches /api/extract
 
 const DOC_EXTENSIONS =
-  ".pdf,.docx,.xlsx,.txt,.csv,.md,.markdown,.json,.yaml,.yml,.tsv,.log,.html,.htm,.xml,.ts,.tsx,.js,.jsx,.py,.sql,.sh,.css";
+  ".pdf,.docx,.xlsx,.zip,.txt,.csv,.md,.markdown,.json,.yaml,.yml,.tsv,.log,.html,.htm,.xml,.ts,.tsx,.js,.jsx,.py,.sql,.sh,.css";
 
 type ImageAttachment = { kind: "image"; file: File; previewUrl: string };
 type DocAttachment = { kind: "doc"; filename: string; status: "reading" | "ready"; doc?: DocPart };
@@ -99,7 +99,7 @@ export function Composer({
 
   function addFiles(fileList: FileList | File[]) {
     for (const file of Array.from(fileList)) {
-      if (file.type.startsWith("image/")) {
+      if (file.type.startsWith("image/") && !file.name.toLowerCase().endsWith(".zip")) {
         if (file.size > MAX_IMAGE_BYTES) {
           toast.error(`${file.name} is over 8MB.`);
           continue;
