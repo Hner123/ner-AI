@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Bodies of routes behind src/proxy.ts are buffered and capped at 10 MB by default.
+    // The extra 5 MB is headroom for multipart overhead above the 100 MB file limit.
+    proxyClientMaxBodySize: "105mb",
+  },
   // Node-native libraries that must not be bundled by Turbopack.
   serverExternalPackages: ["pg", "exceljs", "mammoth", "unpdf", "pdfjs-dist", "@napi-rs/canvas", "tesseract.js", "@tesseract.js-data/eng"],
   async rewrites() {

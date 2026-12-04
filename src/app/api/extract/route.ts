@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { extractDocument } from "@/lib/extract";
 
-const MAX_BYTES = 15 * 1024 * 1024; // 15MB
+// Must stay in step with MAX_DOC_BYTES and proxyClientMaxBodySize.
+const MAX_BYTES = 100 * 1024 * 1024; // 100MB
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
   }
   if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: "File too large (max 15MB)" }, { status: 413 });
+    return NextResponse.json({ error: "File too large (max 100MB)" }, { status: 413 });
   }
 
   try {
