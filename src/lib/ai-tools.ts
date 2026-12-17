@@ -2,6 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 
 import { prisma } from "@/lib/db";
+import { buildPdf, PDF_MEDIA_TYPE } from "@/lib/pdf";
 import {
   buildDocument,
   buildSpreadsheet,
@@ -15,6 +16,30 @@ import {
 const MAX_CELLS = 50_000;
 
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+const documentInput = z.object({
+  filename: z.string().describe("Short descriptive name without extension"),
+  title: z.string().optional().describe("Document title, shown at the top"),
+  blocks: z
+    .array(
+      z.union([
+        z.object({
+          type: z.literal("heading"),
+          text: z.string(),
+          level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+        }),
+        z.object({ type: z.literal("paragraph"), text: z.string() }),
+        z.object({ type: z.literal("bullets"), items: z.array(z.string()) }),
+        z.object({
+          type: z.literal("table"),
+          headers: z.array(z.string()).optional(),
+          rows: z.array(z.array(z.string())),
+        }),
+      ]),
+    )
+    .min(1)
+    .describe("The document content, in order"),
+});
 
 /**
  * Tools bound to one turn: the file rows they create belong to this user and
@@ -95,33 +120,25 @@ export function fileTools({
         "notes, summaries — prose rather than tables. Call this ONCE per file requested; the " +
         "file is saved the moment it returns. Then reply in words, including the returned " +
         "markdownLink exactly as given.",
-      inputSchema: z.object({
-        filename: z.string().describe("Short descriptive name without extension"),
-        title: z.string().optional().describe("Document title, shown at the top"),
-        blocks: z
-          .array(
-            z.union([
-              z.object({
-                type: z.literal("heading"),
-                text: z.string(),
-                level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
-              }),
-              z.object({ type: z.literal("paragraph"), text: z.string() }),
-              z.object({ type: z.literal("bullets"), items: z.array(z.string()) }),
-              z.object({
-                type: z.literal("table"),
-                headers: z.array(z.string()).optional(),
-                rows: z.array(z.array(z.string())),
-              }),
-            ]),
-          )
-          .min(1)
-          .describe("The document content, in order"),
-      }),
+      inputSchema: documentInput,
       execute: async ({ filename, title, blocks }) => {
         const name = safeFilename(filename, "docx");
         const data = await buildDocument(title ?? "", blocks as DocBlock[]);
         return store(name, DOCX_MEDIA_TYPE, data);
+      },
+    }),
+
+    create_pdf: tool({
+      description:
+        "Create a real .pdf document the user can download. Use this when the user asks for a PDF. " +
+        "Supports headings, paragraphs, bullets and tables. Call this ONCE per file requested; the " +
+        "file is saved the moment it returns. Then reply in words, including the returned " +
+        "markdownLink exactly as given.",
+      inputSchema: documentInput,
+      execute: async ({ filename, title, blocks }) => {
+        const data = await buildPdf(title ?? "", blocks);
+        if (!Buffer.isBuffer(data)) return data;
+        return store(safeFilename(filename, "pdf"), PDF_MEDIA_TYPE, data);
       },
     }),
   };
