@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
     // The extra 5 MB is headroom for multipart overhead above the 500 MB file limit.
     proxyClientMaxBodySize: "505mb",
   },
-  // Node-native libraries that must not be bundled by Turbopack.
-  serverExternalPackages: ["pg", "exceljs", "mammoth", "unpdf", "pdfjs-dist", "@napi-rs/canvas", "tesseract.js", "@tesseract.js-data/eng"],
+  // Node-native and fs-reading libraries that must not be bundled by Turbopack.
+  serverExternalPackages: ["pg", "exceljs", "mammoth", "unpdf", "pdfjs-dist", "@napi-rs/canvas", "tesseract.js", "@tesseract.js-data/eng", "pdfkit", "fontkit"],
   async rewrites() {
     return [
       // Chrome insists on this exact path to verify the Android app belongs to
