@@ -2,17 +2,32 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart } from "ai";
-import { ArrowDownIcon, RefreshCwIcon } from "lucide-react";
+import { ArrowDownIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Composer } from "@/components/chat/composer";
 import { MessageBubble } from "@/components/chat/message-bubble";
-import { ModelPicker } from "@/components/chat/model-picker";
+import { MobileNav } from "@/components/chat/mobile-nav";
+import { ChatPickers, useReasoningLevel } from "@/components/chat/model-picker";
 import { TypingIndicator } from "@/components/chat/typing-indicator";
+import { Button } from "@/components/ui/button";
 import type { ChatUIMessage, DocPart } from "@/lib/chat-message";
-import { takePendingMessage } from "@/lib/pending-message";
+import { takePendingMessage, type PendingMessage } from "@/lib/pending-message";
+
+function turnOptions({
+  webSearch = false,
+  imageMode = false,
+  reasoningLevel = "auto",
+}: Pick<PendingMessage, "webSearch" | "imageMode" | "reasoningLevel">) {
+  return {
+    webSearch,
+    imageMode,
+    ...(!imageMode && reasoningLevel !== "auto" && { reasoningLevel }),
+  };
+}
 
 export function ChatWindow({
   conversationId,
@@ -31,6 +46,7 @@ export function ChatWindow({
 }) {
   const router = useRouter();
   const [initialIds] = useState(() => new Set(initialMessages.map((m) => m.id)));
+  const reasoningLevel = useReasoningLevel();
   const [currentModel, setCurrentModel] = useState(model);
   const [webSearch, setWebSearch] = useState(initialWebSearch);
   // Off by default: turning it on withholds the spreadsheet/document tools,
@@ -64,12 +80,19 @@ export function ChatWindow({
     onFinish: () => router.refresh(),
   });
 
+  const options = turnOptions({ webSearch, imageMode, reasoningLevel });
+
+  function handleRegenerate() {
+    // Regenerate and retry ignore composer toggles. Only an explicit
+    // reasoning level adds a request body.
+    void regenerate(reasoningLevel === "auto" ? undefined : { body: { reasoningLevel } });
+  }
+
   function handleSend(
     text: string,
     files: FileUIPart[],
     docs: DocPart[],
-    searchOverride?: boolean,
-    imageOverride?: boolean,
+    body = options,
   ) {
     // Built as explicit parts (rather than sendMessage's text/files shorthand)
     // so attached documents can travel as data parts alongside the text.
@@ -79,12 +102,7 @@ export function ChatWindow({
     ];
     if (text) parts.push({ type: "text", text });
     if (parts.length === 0) return;
-    // Per-request, not per-conversation: the route reads this to decide whether
-    // to enable the gateway's hosted web search for this turn only.
-    sendMessage(
-      { parts },
-      { body: { webSearch: searchOverride ?? webSearch, imageMode: imageOverride ?? imageMode } },
-    );
+    sendMessage({ parts }, { body });
   }
 
   function handleEditMessage(index: number, newText: string) {
@@ -103,7 +121,7 @@ export function ChatWindow({
     setMessages(messages.slice(0, index));
     sendMessage(
       { parts },
-      { body: { webSearch, imageMode, editing: true } },
+      { body: { ...options, editing: true } },
     );
   }
 
@@ -112,8 +130,7 @@ export function ChatWindow({
   useEffect(() => {
     const pending = takePendingMessage(conversationId);
     if (pending) {
-      handleSend(pending.text, pending.files, pending.docs ?? [],
-        pending.webSearch ?? false, pending.imageMode ?? false);
+      handleSend(pending.text, pending.files, pending.docs ?? [], turnOptions(pending));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
@@ -167,7 +184,8 @@ export function ChatWindow({
   function jumpToLatest() {
     followingRef.current = true;
     setShowJump(false);
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    bottomRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
   }
 
   async function changeModel(next: string) {
@@ -181,14 +199,26 @@ export function ChatWindow({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="surface-header flex items-center justify-between gap-3 border-b p-3">
-        <h1 className="min-w-0 truncate font-ui text-[13px] font-medium">{title}</h1>
-        <ModelPicker
+      <header className="surface-header flex shrink-0 items-center gap-1 border-b p-1 md:gap-3 md:p-3">
+        <MobileNav />
+        <h1 className="min-w-0 flex-1 truncate font-ui text-[13px] font-medium">{title}</h1>
+        <ChatPickers
+          level={reasoningLevel}
           models={allowedModels}
           value={currentModel}
           onChange={changeModel}
           disabled={!canChangeModel}
         />
+        <Button
+          nativeButton={false}
+          render={<Link href="/chat" prefetch={false} />}
+          variant="ghost"
+          size="icon"
+          className="md:hidden"
+          aria-label="New chat"
+        >
+          <PlusIcon className="size-5" />
+        </Button>
       </header>
 
       <div
@@ -203,7 +233,7 @@ export function ChatWindow({
         onTouchMove={stopFollowing}
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-2 md:gap-6 md:p-4">
           {firstVisible > 0 && (
             <button
               type="button"
@@ -234,7 +264,7 @@ export function ChatWindow({
               // one would strand every turn recorded after it.
               onRegenerate={
                 m.role === "assistant" && firstVisible + visibleIndex === messages.length - 1 && !streaming
-                  ? () => void regenerate()
+                  ? handleRegenerate
                   : undefined
               }
               onEdit={
@@ -266,7 +296,7 @@ export function ChatWindow({
               <span className="text-muted-foreground text-xs">That reply didn&apos;t go through.</span>
               <button
                 type="button"
-                onClick={() => void regenerate()}
+                onClick={handleRegenerate}
                 className="font-ui text-brand inline-flex items-center gap-1 text-xs font-medium hover:underline"
               >
                 <RefreshCwIcon className="size-3" />
@@ -278,15 +308,16 @@ export function ChatWindow({
         </div>
       </div>
 
-      <div className="relative mx-auto w-full max-w-3xl p-4">
+      <div className="relative mx-auto w-full max-w-3xl shrink-0 p-2 md:p-4">
         {showJump && (
           <button
             type="button"
             onClick={jumpToLatest}
-            className="motion-jump-in bg-card text-muted-foreground hover:text-foreground absolute z-10 -top-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 shadow-sm"
+            aria-label={streaming ? "Jump to reply" : "Jump to latest"}
+            className="motion-jump-in bg-card text-muted-foreground hover:text-foreground absolute right-16 bottom-4 z-10 flex items-center justify-center gap-1.5 rounded-full border p-2 shadow-sm md:-top-5 md:right-auto md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:px-3 md:py-1.5 md:pointer-coarse:-top-8"
           >
             <ArrowDownIcon className="size-3.5" />
-            <span className="font-ui text-xs font-medium">
+            <span className="font-ui hidden text-xs font-medium md:inline">
               {streaming ? "Jump to reply" : "Jump to latest"}
             </span>
           </button>

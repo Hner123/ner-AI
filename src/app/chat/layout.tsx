@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { auth } from "@/auth";
-import { MobileNav } from "@/components/chat/mobile-nav";
+import { MobileNavProvider } from "@/components/chat/mobile-nav";
 import { Sidebar } from "@/components/chat/sidebar";
 import { prisma } from "@/lib/db";
 import { DEFAULT_MODEL } from "@/lib/gateway";
@@ -44,8 +44,7 @@ export default async function ChatLayout({ children }: { children: ReactNode }) 
     <div className="flex min-h-0 flex-1">
       <Sidebar {...sidebarProps} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <MobileNav {...sidebarProps} />
-        {children}
+        <MobileNavProvider {...sidebarProps}>{children}</MobileNavProvider>
       </div>
     </div>
   );

@@ -15,19 +15,14 @@ export function CodeBlock({ children, className, ...props }: ComponentPropsWitho
   const ref = useRef<HTMLPreElement>(null);
 
   return (
-    <div className="group/code relative">
-      {/* Reserve room for the button: on a one-line snippet it would otherwise
-          sit directly on top of the code. */}
-      <pre ref={ref} className={cn("pr-12", className)} {...props}>
+    <div className="group/code flex items-start rounded-md bg-(--tw-prose-pre-bg)">
+      <pre ref={ref} className={cn("min-w-0 flex-1 overflow-x-auto", className)} {...props}>
         {children}
       </pre>
       <CopyButton
         getText={() => ref.current?.innerText ?? ""}
         label="Copy code"
-        // pointer-events-none while hidden: the button sits over the code, and
-        // an invisible-but-clickable target would swallow clicks and text
-        // selection in that corner.
-        className="bg-background/80 pointer-events-none absolute top-2 right-2 opacity-0 backdrop-blur transition-opacity group-hover/code:pointer-events-auto group-hover/code:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+        className="touch-action pointer-events-none m-1 shrink-0 bg-transparent text-(color:--tw-prose-pre-code) opacity-0 transition-opacity group-hover/code:pointer-events-auto group-hover/code:opacity-100 hover:bg-current/10 hover:text-(color:--tw-prose-pre-code) focus-visible:pointer-events-auto focus-visible:bg-current/10 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-current"
       />
     </div>
   );

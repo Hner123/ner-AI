@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ChatUIMessage, DocPart } from "@/lib/chat-message";
 import { prisma } from "@/lib/db";
 import { fileTools } from "@/lib/ai-tools";
-import { DEFAULT_MODEL, gatewayFor, isAllowedModel } from "@/lib/gateway";
+import { DEFAULT_MODEL, gatewayFor, isAllowedModel, reasoningOptions } from "@/lib/gateway";
 import { persistGatewayImages } from "@/lib/generated-images";
 import { persistableParts, uiMessageFileParts, uiMessageText } from "@/lib/messages";
 
@@ -32,6 +32,7 @@ export async function POST(req: Request) {
         messages?: ChatUIMessage[];
         webSearch?: boolean;
         imageMode?: boolean;
+        reasoningLevel?: unknown;
         editing?: boolean;
         trigger?: string;
       }
@@ -130,6 +131,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: gatewayFor(webSearch)(model),
+    providerOptions: reasoningOptions(body?.reasoningLevel, imageMode),
     messages: modelMessages,
     tools,
     // Exactly two steps: one round of tool calls, then the model must write its
