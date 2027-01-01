@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { Composer } from "@/components/chat/composer";
 import { ModelPicker } from "@/components/chat/model-picker";
+import { storePendingMessage, takePendingMessage } from "@/lib/pending-message";
 
 export function EmptyState({
   allowedModels,
@@ -23,31 +24,34 @@ export function EmptyState({
   const [imageMode, setImageMode] = useState(false);
 
   async function handleSend(text: string, files: FileUIPart[], docs: DocPart[]) {
-    if (creating) return;
+    if (creating) return false;
     setCreating(true);
+    let pendingId: string | undefined;
     try {
       const res = await fetch("/api/conversations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model }),
       });
-      if (!res.ok) {
-        toast.error("Could not start a new chat");
-        return;
+      const conversation = await res.json().catch(() => null);
+      if (!res.ok || typeof conversation?.id !== "string" || !conversation.id) {
+        throw new Error(typeof conversation?.error === "string" && conversation.error.trim()
+          ? conversation.error : "Could not start a new chat");
       }
-      const conversation = (await res.json()) as { id: string };
-      // Stash the first message — the conversation didn't exist yet when it
-      // was sent, so ChatWindow picks it up and sends it once mounted. Files
-      // are already data: URLs (plain strings) at this point, so JSON-safe.
-      sessionStorage.setItem(
-        `pending:${conversation.id}`,
-        JSON.stringify({ text, files, docs, webSearch, imageMode }),
-      );
+      // Memory carries large attachments across client navigation; storage is
+      // only a best-effort backup if navigation becomes a full page load.
+      pendingId = conversation.id;
+      storePendingMessage(conversation.id, { text, files, docs, webSearch, imageMode });
       // ?search=1 carries the globe's state into the new conversation.
       router.push(`/chat/${conversation.id}${webSearch ? "?search=1" : ""}`);
       // The sidebar's list comes from the (unchanged) layout above this page
       // — navigating alone won't re-fetch it, so force a refresh too.
       router.refresh();
+      return true;
+    } catch (err) {
+      if (pendingId) takePendingMessage(pendingId);
+      toast.error(err instanceof Error && err.message ? err.message : "Could not start a new chat");
+      return false;
     } finally {
       setCreating(false);
     }

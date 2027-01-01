@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { ChatWindow } from "@/components/chat/chat-window";
 import { prisma } from "@/lib/db";
-import { ALLOWED_MODELS } from "@/lib/gateway";
+import { ALLOWED_MODELS, DEFAULT_MODEL, isAllowedModel } from "@/lib/gateway";
 import { dbMessageToUIMessage } from "@/lib/messages";
 
 export default async function ConversationPage({
@@ -34,7 +34,7 @@ export default async function ConversationPage({
       key={conversation.id}
       conversationId={conversation.id}
       title={conversation.title}
-      model={conversation.model}
+      model={isAllowedModel(conversation.model) ? conversation.model : DEFAULT_MODEL}
       allowedModels={ALLOWED_MODELS}
       initialMessages={conversation.messages.map(dbMessageToUIMessage)}
       initialWebSearch={search === "1"}
