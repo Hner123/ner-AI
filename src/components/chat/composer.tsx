@@ -11,6 +11,7 @@ import {
   XIcon,
 } from "lucide-react";
 import {
+  useEffect,
   useRef,
   useState,
   type ClipboardEvent,
@@ -50,7 +51,7 @@ export function Composer({
   imageMode,
   onImageModeChange,
 }: {
-  onSend: (text: string, files: FileUIPart[], docs: DocPart[]) => void;
+  onSend: (text: string, files: FileUIPart[], docs: DocPart[]) => void | boolean | Promise<void | boolean>;
   onStop?: () => void;
   disabled?: boolean;
   streaming?: boolean;
@@ -66,6 +67,16 @@ export function Composer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const previewUrls = useRef(new Set<string>());
+
+  useEffect(() => {
+    const urls = previewUrls.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
 
   async function addDoc(file: File) {
     const placeholderItem: DocAttachment = {
@@ -79,11 +90,16 @@ export function Composer({
       const body = new FormData();
       body.append("file", file);
       const res = await fetch("/api/extract", { method: "POST", body });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toast.error(data.error ?? `Could not read ${file.name}`);
+        toast.error(typeof data?.error === "string" && data.error.trim() ? data.error : res.status === 401
+          ? "Your session has expired. Please sign in again."
+          : `Upload failed (${res.status}). Please try again.`);
         setAttachments((prev) => prev.filter((a) => a !== placeholderItem));
         return;
+      }
+      if (!data || typeof data.text !== "string") {
+        throw new Error("The upload returned an invalid response. Please try again.");
       }
       setAttachments((prev) =>
         prev.map((a) => (a === placeholderItem ? { ...a, status: "ready", doc: data } : a)),
@@ -91,22 +107,25 @@ export function Composer({
       if (data.truncated) {
         toast.info(`${file.name} was long — only the first part was included.`);
       }
-    } catch {
-      toast.error(`Could not read ${file.name}`);
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Upload failed. Please try again.");
       setAttachments((prev) => prev.filter((a) => a !== placeholderItem));
     }
   }
 
   function addFiles(fileList: FileList | File[]) {
+    if (sendingRef.current) return;
     for (const file of Array.from(fileList)) {
       if (file.type.startsWith("image/") && !file.name.toLowerCase().endsWith(".zip")) {
         if (file.size > MAX_IMAGE_BYTES) {
           toast.error(`${file.name} is over 8MB.`);
           continue;
         }
+        const previewUrl = URL.createObjectURL(file);
+        previewUrls.current.add(previewUrl);
         setAttachments((prev) => [
           ...prev,
-          { kind: "image", file, previewUrl: URL.createObjectURL(file) },
+          { kind: "image", file, previewUrl },
         ]);
       } else {
         if (file.size > MAX_DOC_BYTES) {
@@ -119,16 +138,18 @@ export function Composer({
   }
 
   function removeAttachment(index: number) {
-    setAttachments((prev) => {
-      const item = prev[index];
-      if (item?.kind === "image") URL.revokeObjectURL(item.previewUrl);
-      return prev.filter((_, i) => i !== index);
-    });
+    if (sendingRef.current) return;
+    const item = attachments[index];
+    if (item?.kind === "image") {
+      URL.revokeObjectURL(item.previewUrl);
+      previewUrls.current.delete(item.previewUrl);
+    }
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
   }
 
   async function submit() {
     const text = textRef.current?.value.trim() ?? "";
-    if (disabled || sending) return;
+    if (disabled || sendingRef.current) return;
 
     if (attachments.some((a) => a.kind === "doc" && a.status === "reading")) {
       toast.info("Still reading a file — one moment.");
@@ -143,14 +164,22 @@ export function Composer({
 
     if (!text && images.length === 0 && docs.length === 0) return;
 
+    sendingRef.current = true;
     setSending(true);
     try {
       const fileParts = await Promise.all(images.map((a) => fileToFileUIPart(a.file)));
-      onSend(text, fileParts, docs);
+      // New chats wait for creation; existing chats return as soon as sending starts.
+      if (await onSend(text, fileParts, docs) === false) return;
       if (textRef.current) textRef.current.value = "";
-      images.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+      images.forEach((a) => {
+        URL.revokeObjectURL(a.previewUrl);
+        previewUrls.current.delete(a.previewUrl);
+      });
       setAttachments([]);
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Could not send your message. Please try again.");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -197,6 +226,7 @@ export function Composer({
                 <button
                   type="button"
                   onClick={() => removeAttachment(i)}
+                  disabled={sending}
                   aria-label={`Remove ${a.file.name}`}
                   className="bg-foreground text-background absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100"
                 >
@@ -218,6 +248,7 @@ export function Composer({
                 <button
                   type="button"
                   onClick={() => removeAttachment(i)}
+                  disabled={sending}
                   aria-label={`Remove ${a.filename}`}
                   className="bg-foreground text-background absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100"
                 >
@@ -236,6 +267,7 @@ export function Composer({
           size="icon"
           className="rounded-xl"
           onClick={() => fileInputRef.current?.click()}
+          disabled={sending}
           aria-label="Attach image or document"
         >
           <PaperclipIcon className="size-4" />
@@ -245,6 +277,7 @@ export function Composer({
           type="file"
           accept={`image/*,${DOC_EXTENSIONS}`}
           multiple
+          disabled={sending}
           className="hidden"
           onChange={(e) => {
             if (e.target.files) addFiles(e.target.files);
@@ -295,6 +328,7 @@ export function Composer({
           placeholder={placeholder}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
+          readOnly={sending}
           className="placeholder:font-ui max-h-48 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 shadow-none focus-visible:ring-0"
         />
         {streaming ? (

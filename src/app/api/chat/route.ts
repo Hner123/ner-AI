@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ChatUIMessage, DocPart } from "@/lib/chat-message";
 import { prisma } from "@/lib/db";
 import { fileTools } from "@/lib/ai-tools";
-import { gatewayFor } from "@/lib/gateway";
+import { DEFAULT_MODEL, gatewayFor, isAllowedModel } from "@/lib/gateway";
 import { persistGatewayImages } from "@/lib/generated-images";
 import { persistableParts, uiMessageFileParts, uiMessageText } from "@/lib/messages";
 
@@ -117,6 +117,7 @@ export async function POST(req: Request) {
   });
 
   const userId = session.user.id;
+  const model = isAllowedModel(conversation.model) ? conversation.model : DEFAULT_MODEL;
 
   // Every request asks the gateway for the image tool (gateway.ts:
   // OFFER_IMAGE_TOOL), so asking for a picture works with the toggle off and the
@@ -128,7 +129,7 @@ export async function POST(req: Request) {
   const tools = imageMode ? undefined : fileTools({ userId, conversationId });
 
   const result = streamText({
-    model: gatewayFor(webSearch)(conversation.model),
+    model: gatewayFor(webSearch)(model),
     messages: modelMessages,
     tools,
     // Exactly two steps: one round of tool calls, then the model must write its
@@ -150,7 +151,7 @@ export async function POST(req: Request) {
       if (totalTokens === 0) return;
       try {
         await prisma.usageEvent.create({
-          data: { userId, model: conversation.model, inputTokens, outputTokens, totalTokens },
+          data: { userId, model, inputTokens, outputTokens, totalTokens },
         });
       } catch (err) {
         // Usage tracking must never break a reply that already streamed fine.

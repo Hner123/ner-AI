@@ -12,6 +12,7 @@ import { MessageBubble } from "@/components/chat/message-bubble";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { TypingIndicator } from "@/components/chat/typing-indicator";
 import type { ChatUIMessage, DocPart } from "@/lib/chat-message";
+import { takePendingMessage } from "@/lib/pending-message";
 
 export function ChatWindow({
   conversationId,
@@ -106,33 +107,13 @@ export function ChatWindow({
     );
   }
 
-  // The empty-state composer creates the conversation, stashes the first
-  // message (no conversation existed yet to send it to), then navigates here.
+  // Take once from memory (or the reload backup), before sending, so StrictMode
+  // cannot replay the first message or retain its large attachment payload.
   useEffect(() => {
-    const key = `pending:${conversationId}`;
-    const raw = sessionStorage.getItem(key);
-    if (raw) {
-      sessionStorage.removeItem(key);
-      try {
-        const {
-          text,
-          files,
-          docs,
-          webSearch: pendingWebSearch,
-          imageMode: pendingImageMode,
-        } = JSON.parse(raw) as {
-          text: string;
-          files: FileUIPart[];
-          docs?: DocPart[];
-          webSearch?: boolean;
-          imageMode?: boolean;
-        };
-        // The toggle itself carries over via ?search=1 (initialWebSearch); this
-        // first send predates that state, so the flag is passed explicitly.
-        handleSend(text, files ?? [], docs ?? [], pendingWebSearch ?? false, pendingImageMode ?? false);
-      } catch {
-        // malformed payload — nothing to recover, drop it silently
-      }
+    const pending = takePendingMessage(conversationId);
+    if (pending) {
+      handleSend(pending.text, pending.files, pending.docs ?? [],
+        pending.webSearch ?? false, pending.imageMode ?? false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
