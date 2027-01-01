@@ -64,6 +64,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  interactiveWidget: "resizes-content",
   // The layout fills the screen and scrolls internally, so let it extend
   // under the phone's rounded corners / notch instead of leaving bars.
   viewportFit: "cover",

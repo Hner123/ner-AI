@@ -70,10 +70,23 @@ test("uses the sessionStorage backup once when memory is empty after a reload", 
   assert.equal(takePendingMessage("reload"), undefined);
 });
 
+test("reload accepts both legacy backups and the level selected before navigation", (t) => {
+  const { values } = mockStorage(t);
+  const legacy = { text: "Before the picker", files: [], webSearch: true };
+  values.set("pending:legacy", JSON.stringify(legacy));
+  assert.deepEqual(takePendingMessage("legacy"), legacy);
+  const current = { ...legacy, reasoningLevel: "high" } as const;
+  storePendingMessage("original", current);
+  values.set("pending:restored", values.get("pending:original")!);
+  assert.deepEqual(takePendingMessage("restored"), current);
+  assert.equal(takePendingMessage("original"), current);
+});
+
 test("ignores and clears malformed backup JSON and invalid message shapes", (t) => {
   const { values } = mockStorage(t);
   for (const [index, raw] of ["{broken", "null", "{}", '{"text":"hi","files":[null]}',
     JSON.stringify({ ...message(), docs: [null] }),
+    JSON.stringify({ ...message(), reasoningLevel: "extreme" }),
     JSON.stringify({ ...message(), webSearch: "yes" })].entries()) {
     const id = `malformed-${index}`;
     values.set(`pending:${id}`, raw);

@@ -102,3 +102,14 @@ const gatewaySearch = createOpenAICompatible({
 export function gatewayFor(webSearch: boolean) {
   return webSearch ? gatewaySearch : gateway;
 }
+
+export type ReasoningLevel = "auto" | "low" | "medium" | "high";
+
+// Unlike hosted search, reasoningEffort is a supported SDK option. Validate
+// untrusted request data here and leave the provider's default untouched.
+export function reasoningOptions(level: unknown, imageMode: boolean) {
+  if (imageMode || (level !== "low" && level !== "medium" && level !== "high")) {
+    return undefined;
+  }
+  return { openaiCompatible: { reasoningEffort: level } };
+}

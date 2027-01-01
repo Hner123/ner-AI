@@ -1,5 +1,6 @@
 import type { FileUIPart } from "ai";
 import type { DocPart } from "./chat-message";
+import type { ReasoningLevel } from "./gateway";
 
 export type PendingMessage = {
   text: string;
@@ -7,6 +8,7 @@ export type PendingMessage = {
   docs?: DocPart[];
   webSearch?: boolean;
   imageMode?: boolean;
+  reasoningLevel?: ReasoningLevel;
 };
 
 const pending = new Map<string, PendingMessage>();
@@ -35,6 +37,9 @@ function isPendingMessage(value: unknown): value is PendingMessage {
       typeof doc.text === "string" && typeof doc.chars === "number" &&
       typeof doc.truncated === "boolean"))) &&
     (message.webSearch === undefined || typeof message.webSearch === "boolean") &&
+    (message.reasoningLevel === undefined || message.reasoningLevel === "auto" ||
+      message.reasoningLevel === "low" || message.reasoningLevel === "medium" ||
+      message.reasoningLevel === "high") &&
     (message.imageMode === undefined || typeof message.imageMode === "boolean");
 }
 

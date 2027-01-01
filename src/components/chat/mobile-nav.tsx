@@ -1,7 +1,7 @@
 "use client";
 
 import { MenuIcon } from "lucide-react";
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 
 import {
   SidebarContent,
@@ -11,47 +11,42 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-/**
- * Mobile-only top bar. Below the md breakpoint the sidebar column is hidden,
- * so this provides the way back to it — the same content in a drawer, which
- * closes itself whenever a link inside is followed.
- */
-export function MobileNav({
-  initialConversations,
-  defaultModel,
-  user,
-}: {
+type SidebarProps = {
   initialConversations: ConversationSummary[];
   defaultModel: string;
   user: SidebarUser;
-}) {
+};
+
+// The layout fetches the sidebar once. Each page places the drawer trigger
+// in its own header, alongside the title and controls it owns.
+const MobileNavContext = createContext<SidebarProps | null>(null);
+
+export function MobileNavProvider({ children, ...props }: SidebarProps & { children: ReactNode }) {
+  return <MobileNavContext value={props}>{children}</MobileNavContext>;
+}
+
+export function MobileNav() {
+  const sidebar = useContext(MobileNavContext);
   const [open, setOpen] = useState(false);
+  if (!sidebar) return null;
 
   return (
-    <div className="surface-sidebar bg-sidebar flex items-center gap-2 border-b px-2 py-2 md:hidden">
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger
-          render={
-            <Button variant="ghost" size="icon" aria-label="Open chats">
-              <MenuIcon className="size-5" />
-            </Button>
-          }
-        />
-        <SheetContent
-          side="left"
-          showCloseButton={false}
-          className="surface-sidebar bg-sidebar text-sidebar-foreground w-[86%] max-w-xs gap-0 p-0"
-        >
-          <SheetTitle className="sr-only">Chats</SheetTitle>
-          <SidebarContent
-            initialConversations={initialConversations}
-            defaultModel={defaultModel}
-            user={user}
-            onNavigate={() => setOpen(false)}
-          />
-        </SheetContent>
-      </Sheet>
-      <span className="font-ui text-sm font-medium">Chatbot</span>
-    </div>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        render={
+          <Button variant="ghost" size="icon" aria-label="Open chats" className="md:hidden">
+            <MenuIcon className="size-5" />
+          </Button>
+        }
+      />
+      <SheetContent
+        side="left"
+        showCloseButton={false}
+        className="surface-sidebar bg-sidebar text-sidebar-foreground data-[side=left]:w-[86%] max-w-xs gap-0 p-0"
+      >
+        <SheetTitle className="sr-only">Chats</SheetTitle>
+        <SidebarContent {...sidebar} onNavigate={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
   );
 }

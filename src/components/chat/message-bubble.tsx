@@ -32,6 +32,8 @@ export function MessageBubble({
   const [entering] = useState(animateIn === true);
   const isUser = message.role === "user";
   const [editing, setEditing] = useState(false);
+  // Editing starts only after a click, so the server never reads matchMedia.
+  const touchEdit = editing && window.matchMedia("(pointer: coarse)").matches;
   const [draft, setDraft] = useState("");
   const text = message.parts.filter(isTextUIPart).map((p) => p.text).join("");
   const reasoning = message.parts.filter(isReasoningUIPart).map((p) => p.text).join("");
@@ -43,10 +45,10 @@ export function MessageBubble({
     <div className={cn("group/msg flex flex-col", isUser ? "items-end" : "items-start", entering && "motion-message-in")}>
       <div
         className={cn(
-          "max-w-[85%] space-y-2 rounded-md px-4 py-2.5 text-sm leading-relaxed",
+          "min-w-0 max-w-[85%] space-y-2 rounded-md px-4 py-2.5 text-sm leading-relaxed wrap-anywhere",
           isUser
             ? "bg-chat-user text-chat-user-foreground"
-            : "bg-chat-ai text-chat-ai-foreground border",
+            : "bg-chat-ai text-chat-ai-foreground border max-md:w-full max-md:max-w-full max-md:px-3",
           // While editing, take the full width allowed. A bubble sized to a
           // short message leaves a slot too narrow to reword anything in.
           editing && "w-full",
@@ -56,7 +58,7 @@ export function MessageBubble({
           <div className="flex flex-wrap gap-2">
             {images.map((img, i) => (
               <Dialog key={i}>
-                <DialogTrigger className="block cursor-zoom-in rounded-lg p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <DialogTrigger className="block max-w-full cursor-zoom-in rounded-lg p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {/* eslint-disable-next-line @next/next/no-img-element -- data: URL, not an optimizable asset */}
                   <img
                     src={img.url}
@@ -87,13 +89,13 @@ export function MessageBubble({
               <div
                 key={i}
                 className={cn(
-                  "flex items-center gap-2 rounded-md border px-2.5 py-2",
+                  "flex max-w-full items-center gap-2 rounded-md border px-2.5 py-2",
                   isUser ? "border-chat-user-foreground/25" : "border-border bg-background/50",
                 )}
               >
                 <FileTextIcon className="size-4 shrink-0 opacity-70" />
                 <div className="min-w-0 font-ui">
-                  <div className="max-w-48 truncate text-xs font-medium">{doc.filename}</div>
+                  <div className="max-w-48 wrap-anywhere text-xs font-medium">{doc.filename}</div>
                   <div className="text-[11px] tabular-nums opacity-70">
                     {doc.truncated ? "truncated · " : ""}
                     {doc.chars.toLocaleString()} chars
@@ -104,19 +106,19 @@ export function MessageBubble({
           </div>
         )}
         {!isUser && reasoning && (
-          <p className="text-muted-foreground border-muted-foreground/30 border-l-2 pl-2 text-xs italic">
-            {reasoning}
-          </p>
+          <details className="text-muted-foreground text-xs">
+            <summary className="cursor-pointer content-center font-ui font-medium">Thinking</summary>
+            <p className="border-muted-foreground/30 mt-1 border-l-2 pl-2 whitespace-pre-wrap">{reasoning}</p>
+          </details>
         )}
         {editing ? (
           <div className="space-y-2">
             <textarea
               value={draft}
+              enterKeyHint={touchEdit ? "enter" : "send"}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                // Enter sends, Shift+Enter breaks the line — the same bargain
-                // the composer makes, so editing feels like typing it again.
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (!touchEdit && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   if (draft.trim()) {
                     setEditing(false);
@@ -138,13 +140,13 @@ export function MessageBubble({
               )}
               autoFocus
               aria-label="Edit your message"
-              className="ring-chat-user-foreground/30 focus:ring-chat-user-foreground/60 field-sizing-content max-h-72 w-full resize-y rounded-md bg-black/15 p-2 text-sm outline-none ring-1 focus:ring-2"
+              className="ring-chat-user-foreground/30 focus:ring-chat-user-foreground/60 field-sizing-content max-h-72 w-full resize-y rounded-md bg-chat-user-foreground/15 p-2 text-base md:text-sm outline-none ring-1 focus:ring-2"
             />
             <div className="flex items-center justify-end gap-1.5">
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 font-ui text-xs opacity-80 hover:bg-black/15 hover:opacity-100"
+                className="inline-flex items-center gap-1 rounded px-2 py-1 font-ui text-xs opacity-80 hover:bg-chat-user-foreground/15 hover:opacity-100"
               >
                 <XIcon className="size-3.5" />
                 Cancel
@@ -167,7 +169,7 @@ export function MessageBubble({
           // Shown exactly as typed. Run through Markdown, single line breaks
           // collapse into one paragraph, so a pasted tree or list or log
           // arrives as a single run-on line.
-          <p className="break-words whitespace-pre-wrap">{text}</p>
+          <p className="whitespace-pre-wrap">{text}</p>
         ) : text ? (
           <MessageMarkdown text={text} />
         ) : (
@@ -176,7 +178,7 @@ export function MessageBubble({
       </div>
 
       {isUser && text && !editing && (
-        <div className="pointer-events-none mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-100">
+        <div className="touch-action pointer-events-none mt-1 flex items-center gap-0.5 pointer-coarse:gap-1 opacity-0 transition-opacity group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-100">
           <CopyButton getText={() => text} label="Copy message" />
           {onEdit && (
             <button
@@ -188,7 +190,7 @@ export function MessageBubble({
               disabled={busy}
               aria-label="Edit message"
               title="Edit and ask again"
-              className="text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center rounded p-1 transition-colors disabled:opacity-40"
+              className="text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center justify-center rounded p-1 transition-colors disabled:opacity-40"
             >
               <PencilIcon className="size-3.5" />
             </button>
@@ -200,7 +202,7 @@ export function MessageBubble({
           so they stay reachable by keyboard and on touch, where hover never
           fires. Only for finished assistant replies. */}
       {!isUser && text && (
-        <div className="pointer-events-none mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-100">
+        <div className="touch-action pointer-events-none mt-1 flex items-center gap-0.5 pointer-coarse:gap-1 opacity-0 transition-opacity group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-100">
           <CopyButton getText={() => text} label="Copy reply" />
           {onRegenerate && (
             <button
@@ -209,7 +211,7 @@ export function MessageBubble({
               disabled={busy}
               aria-label="Regenerate reply"
               title="Regenerate reply"
-              className="text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center rounded p-1 transition-colors disabled:opacity-40"
+              className="text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center justify-center rounded p-1 transition-colors disabled:opacity-40"
             >
               <RefreshCwIcon className="size-3.5" />
             </button>
@@ -223,7 +225,7 @@ export function MessageBubble({
 // Stream updates and action callbacks must not reparse unchanged Markdown.
 export const MessageMarkdown = memo(function MessageMarkdown({ text }: { text: string }) {
   return (
-          <div className="prose prose-chat prose-sm dark:prose-invert max-w-none break-words">
+          <div className="prose prose-chat prose-sm dark:prose-invert max-w-none wrap-anywhere">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[rehypeHighlight]}
@@ -238,7 +240,7 @@ export const MessageMarkdown = memo(function MessageMarkdown({ text }: { text: s
                       <a
                         href={href}
                         download
-                        className="border-border bg-background hover:bg-muted my-1 inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 no-underline transition-colors"
+                        className="border-border bg-background hover:bg-muted my-1 inline-flex max-w-full items-center gap-2 rounded-md border px-2.5 py-1.5 no-underline transition-colors"
                         {...props}
                       >
                         <FileDownIcon className="text-muted-foreground size-4 shrink-0" />
@@ -250,6 +252,11 @@ export const MessageMarkdown = memo(function MessageMarkdown({ text }: { text: s
                   // opening them in place would throw away the conversation.
                   return <a href={href} {...props} target="_blank" rel="noopener noreferrer">{children}</a>;
                 },
+                table: ({ children }) => (
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label="Table">
+                    <table>{children}</table>
+                  </div>
+                ),
                 pre: CodeBlock,
                 // Generated images arrive as ordinary markdown. Left to the
                 // default they render at intrinsic size and blow the bubble

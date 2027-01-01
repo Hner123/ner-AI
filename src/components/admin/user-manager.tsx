@@ -95,12 +95,10 @@ export function UserManager({
         </Button>
       </div>
 
-      {/* The table can't compress below ~640px without the action buttons
-          colliding, so on a phone it scrolls sideways inside its own box
-          rather than forcing the whole page to scroll. */}
+      {/* Stack each row on phones so the actions stay with the user's name. */}
       <div className="overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-muted/50 text-muted-foreground font-ui text-[11px] tracking-wider uppercase">
+        <table className="w-full text-sm max-md:block">
+          <thead className="bg-muted/50 text-muted-foreground font-ui text-[11px] tracking-wider uppercase max-md:sr-only">
             <tr>
               <th className="px-4 py-2.5 text-left font-medium">User</th>
               <th className="px-4 py-2.5 text-left font-medium">Role</th>
@@ -109,22 +107,22 @@ export function UserManager({
               <th className="px-4 py-2.5 text-right font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="max-md:block">
             {visibleUsers.map((u) => {
               const isSelf = u.id === currentUserId;
               return (
-                <tr key={u.id} className="border-t">
-                  <td className="px-4 py-3">
+                <tr key={u.id} className="border-t max-md:grid max-md:grid-cols-2 max-md:gap-3 max-md:p-3 max-md:first:border-t-0 max-md:[&>td]:p-0">
+                  <td className="px-4 py-3 max-md:col-span-2 md:min-w-44 md:max-w-64">
                     <div className="flex items-center gap-2.5">
                       <span className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-md">
                         <UserIcon className="size-4" />
                       </span>
                       <div className="min-w-0">
-                        <div className="truncate font-medium">
+                        <div className="font-medium">
                           {u.name ?? u.email}
                           {isSelf && <span className="text-muted-foreground font-normal"> (you)</span>}
                         </div>
-                        <div className="text-muted-foreground truncate font-data text-xs">
+                        <div className="text-muted-foreground font-data text-xs">
                           {u.email}
                         </div>
                         {u.mustChangePassword && (
@@ -137,7 +135,7 @@ export function UserManager({
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 max-md:col-span-2">
                     {u.isAdmin ? (
                       <span className="bg-brand/15 text-brand inline-flex items-center gap-1 rounded-sm px-2 py-0.5 font-ui text-[11px] font-medium tracking-wide uppercase">
                         <ShieldIcon className="size-3" />
@@ -149,7 +147,8 @@ export function UserManager({
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right font-data text-[13px] tabular-nums">
+                  <td className="px-4 py-3 font-data text-[13px] tabular-nums md:text-right">
+                    <span className="text-muted-foreground font-ui md:hidden">Tokens </span>
                     {u.tokensUsed > 0 ? (
                       nf.format(u.tokensUsed)
                     ) : (
@@ -157,10 +156,11 @@ export function UserManager({
                     )}
                   </td>
                   <td className="text-muted-foreground px-4 py-3 text-right font-data text-xs tabular-nums">
+                    <span className="font-ui md:hidden">Chats </span>
                     {u.conversationCount}
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-1">
+                  <td className="px-4 py-3 max-md:col-span-2">
+                    <div className="flex flex-wrap items-center justify-end gap-1 lg:flex-nowrap">
                       <Button
                         variant="ghost"
                         size="sm"

@@ -58,7 +58,7 @@ export default async function SettingsPage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto wrap-anywhere p-4 sm:p-6">
       <div className="motion-block-in mb-6 space-y-3">
         <Link
           href="/chat"

@@ -58,10 +58,10 @@ export function AccountSetupDialog({
   }
 
   return (
-    <div className="bg-background/95 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+    <div className="bg-background/95 fixed inset-0 z-50 flex items-center-safe justify-center overflow-y-auto p-4 backdrop-blur-sm">
       <form
         onSubmit={submit}
-        className="bg-card w-full max-w-md space-y-5 rounded-lg border p-6 shadow-lg"
+        className="bg-card w-full max-w-md wrap-anywhere space-y-5 rounded-lg border p-6 shadow-lg"
       >
         <div className="space-y-1.5">
           <h1 className="font-ui text-lg font-medium">Set up your account</h1>

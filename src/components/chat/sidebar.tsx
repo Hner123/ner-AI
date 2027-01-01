@@ -132,7 +132,7 @@ export function SidebarContent({
         </Button>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1 px-2">
+      <ScrollArea className="min-h-0 flex-1 overflow-hidden px-2">
         <nav className="flex flex-col gap-0.5 pb-2">
           {conversations.slice(0, visibleCount).map((c) => {
             const active = pathname === `/chat/${c.id}`;
@@ -147,18 +147,23 @@ export function SidebarContent({
                 {editingId === c.id ? (
                   <input
                     autoFocus
+                    aria-label="Rename chat"
                     value={editingTitle}
                     onChange={(e) => setEditingTitle(e.target.value)}
                     onBlur={() => saveRename(c.id)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") saveRename(c.id);
-                      if (e.key === "Escape") setEditingId(null);
+                      if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setEditingId(null);
+                      }
                     }}
-                    className="w-full bg-transparent px-2 py-1.5 font-ui text-[13px] outline-none"
+                    className="min-w-0 flex-1 bg-transparent px-2 py-1.5 font-ui text-base outline-none md:text-[13px]"
                   />
                 ) : (
                   <Link
                     href={`/chat/${c.id}`}
+                    aria-current={active ? "page" : undefined}
                     onClick={onNavigate}
                     // Every conversation in this list would otherwise be
                     // prefetched on hover and on entering the viewport, and
@@ -171,7 +176,7 @@ export function SidebarContent({
                     // it also stops every sidebar render from firing a query
                     // per conversation.
                     prefetch={false}
-                    className="min-w-0 flex-1 truncate px-2 py-1.5 font-ui text-[13px]"
+                    className="min-w-0 flex-1 truncate px-2 py-1.5 font-ui text-[13px] pointer-coarse:content-center"
                   >
                     {c.title}
                   </Link>
@@ -186,7 +191,7 @@ export function SidebarContent({
                         // Always visible on touch screens — there is no hover
                         // there, so hiding it would make rename/delete
                         // unreachable on a phone.
-                        className="mr-1 shrink-0 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                        className="touch-action mr-1 shrink-0 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
                       >
                         <MoreHorizontalIcon className="size-3.5" />
                       </Button>

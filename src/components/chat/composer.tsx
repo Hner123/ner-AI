@@ -14,6 +14,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ClipboardEvent,
   type DragEvent,
   type FormEvent,
@@ -40,6 +41,12 @@ function formatChars(n: number) {
   return n >= 1000 ? `${Math.round(n / 1000)}k chars` : `${n} chars`;
 }
 
+function subscribePointer(notify: () => void) {
+  const media = window.matchMedia("(pointer: coarse)");
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+
 export function Composer({
   onSend,
   onStop,
@@ -63,6 +70,11 @@ export function Composer({
   imageMode: boolean;
   onImageModeChange: (on: boolean) => void;
 }) {
+  const touch = useSyncExternalStore(
+    subscribePointer,
+    () => window.matchMedia("(pointer: coarse)").matches,
+    () => false,
+  );
   const textRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -170,7 +182,10 @@ export function Composer({
       const fileParts = await Promise.all(images.map((a) => fileToFileUIPart(a.file)));
       // New chats wait for creation; existing chats return as soon as sending starts.
       if (await onSend(text, fileParts, docs) === false) return;
-      if (textRef.current) textRef.current.value = "";
+      if (textRef.current) {
+        textRef.current.value = "";
+        textRef.current.style.height = "";
+      }
       images.forEach((a) => {
         URL.revokeObjectURL(a.previewUrl);
         previewUrls.current.delete(a.previewUrl);
@@ -190,7 +205,7 @@ export function Composer({
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (!touch && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void submit();
     }
@@ -213,10 +228,10 @@ export function Composer({
       className="surface-composer motion-composer-glow border-input bg-card focus-within:ring-ring/40 flex flex-col gap-2 rounded-md border p-2 shadow-sm focus-within:ring-2"
     >
       {attachments.length > 0 && (
-        <div className="flex flex-wrap gap-2 px-1 pt-1">
+        <div className="composer-attachments flex flex-wrap gap-2 px-1 pt-1">
           {attachments.map((a, i) =>
             a.kind === "image" ? (
-              <div key={i} className="motion-chip-in group relative">
+              <div key={i} className="motion-chip-in group relative shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element -- ephemeral client-side blob: preview, not an optimizable asset */}
                 <img
                   src={a.previewUrl}
@@ -228,7 +243,7 @@ export function Composer({
                   onClick={() => removeAttachment(i)}
                   disabled={sending}
                   aria-label={`Remove ${a.file.name}`}
-                  className="bg-foreground text-background absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100"
+                  className="touch-action bg-foreground text-background absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:top-0 pointer-coarse:right-0"
                 >
                   <XIcon className="size-3" />
                 </button>
@@ -236,7 +251,7 @@ export function Composer({
             ) : (
               <div
                 key={i}
-                className="motion-chip-in group border-border bg-muted/50 relative flex items-center gap-2 rounded-lg border px-2.5 py-2"
+                className="motion-chip-in group border-border bg-muted/50 relative flex max-w-full items-center gap-2 rounded-lg border px-2.5 py-2 pointer-coarse:pr-12"
               >
                 <FileTextIcon className="text-muted-foreground size-4 shrink-0" />
                 <div className="min-w-0 font-ui">
@@ -250,7 +265,7 @@ export function Composer({
                   onClick={() => removeAttachment(i)}
                   disabled={sending}
                   aria-label={`Remove ${a.filename}`}
-                  className="bg-foreground text-background absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100"
+                  className="touch-action bg-foreground text-background absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:top-0 pointer-coarse:right-0"
                 >
                   <XIcon className="size-3" />
                 </button>
@@ -260,7 +275,7 @@ export function Composer({
         </div>
       )}
 
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2 md:flex-nowrap">
         <Button
           type="button"
           variant="ghost"
@@ -299,7 +314,7 @@ export function Composer({
           }
         >
           <ImageIcon className="size-4" />
-          {imageMode && <span className="font-ui text-xs">Image</span>}
+          {imageMode && <span className="font-ui hidden text-xs md:inline">Image</span>}
         </Button>
         <Button
           type="button"
@@ -320,27 +335,36 @@ export function Composer({
           }
         >
           <GlobeIcon className="size-4" />
-          {webSearch && <span className="font-ui text-xs">Search</span>}
+          {webSearch && <span className="font-ui hidden text-xs md:inline">Search</span>}
         </Button>
         <Textarea
           ref={textRef}
+          aria-label="Message"
+          enterKeyHint={touch ? "enter" : "send"}
+          onInput={(e) => {
+            if (CSS.supports("field-sizing", "content")) return;
+            const field = e.currentTarget;
+            field.style.height = "auto";
+            field.style.height = `${field.scrollHeight}px`;
+          }}
           rows={1}
           placeholder={placeholder}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           readOnly={sending}
-          className="placeholder:font-ui max-h-48 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 shadow-none focus-visible:ring-0"
+          className="placeholder:font-ui order-first max-h-[min(12rem,22dvh)] min-h-10 min-w-0 basis-full resize-none overflow-y-auto md:order-none md:max-h-48 md:flex-1 border-0 bg-transparent px-2 py-1.5 shadow-none focus-visible:ring-0"
         />
         {streaming ? (
-          <Button type="button" size="icon" variant="secondary" onClick={onStop} className="motion-press rounded-sm">
+          <Button type="button" size="icon" variant="secondary" onClick={onStop} aria-label="Stop" className="motion-press ml-auto rounded-sm md:ml-0">
             <SquareIcon className="size-3.5" />
           </Button>
         ) : (
           <Button
             type="submit"
+            aria-label="Send"
             size="icon"
             disabled={disabled || sending}
-            className="surface-send motion-press bg-brand text-brand-foreground hover:bg-brand/85 rounded-sm"
+            className="surface-send motion-press ml-auto md:ml-0 bg-brand text-brand-foreground hover:bg-brand/85 rounded-sm"
           >
             <ArrowUpIcon className="size-4" />
           </Button>
